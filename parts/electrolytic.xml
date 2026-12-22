@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PartDefinition Id="radial-cap" Name="Elec Cap" Category="Passives">
+  <Pin X="0" Y="0" PadMm="2.1" HoleMm="0.9" />
+  <Pin X="20" Y="0" PadMm="2.1" HoleMm="0.9" />
+  <Circle X="10" Y="0" Radius="18" Color="#1d3b6e" Fill="true" />
+  <Line X1="24" Y1="-6" X2="24" Y2="6" Width="2.0" Color="#e0e0e0" />
+</PartDefinition>

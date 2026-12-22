@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PartDefinition Id="to92-transistor" Name="TO-92" Category="Transistors">
+  <Pin X="0" Y="0" PadMm="1.9" HoleMm="0.8" />
+  <Pin X="20" Y="0" PadMm="1.9" HoleMm="0.8" />
+  <Pin X="40" Y="0" PadMm="1.9" HoleMm="0.8" />
+  <Circle X="20" Y="-4" Radius="18" Color="#2a2a2e" Fill="true" />
+  <Line X1="4" Y1="6" X2="36" Y2="6" Width="2.5" Color="#b0b0b5" />
+</PartDefinition>
