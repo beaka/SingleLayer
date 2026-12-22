@@ -4,9 +4,9 @@
 
 Inspired by [DIY Layout Creator (DIYLC)](https://github.com) and written from scratch in C# (.NET 8) with GTK4 (`libadwaita`) and Cairo, **SingleLayer** focuses purely on what hobbyists need for single-sided home etching, CNC isolation milling, and Veroboard/stripboard prototyping—without the bloat of multi-layer industrial ECAD suites or blurry XWayland rendering.
 
-Created with the help of Google Gemini
+Createde with the help of Google Gemini
 
-![SingleLayer Screenshot](docs/screenshot.png)
+![SingleLayer Screenshot](images/singlelayerv0.1.png)
 
 ---
 
