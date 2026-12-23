@@ -394,8 +394,13 @@ rightSidebarContainer.Append(keepOutBox);
 
     // Keyboard shortcuts: Ctrl+Z (Undo), Delete/BackSpace (Delete), Escape (Cancel line)
     var keyCtrl = Gtk.EventControllerKey.New();
-    keyCtrl.OnKeyPressed += (_, e) =>
+    keyCtrl.PropagationPhase = Gtk.PropagationPhase.Capture;
+    keyCtrl.OnKeyPressed += (ctrlSender, e) =>
     {
+        // Let text entries and spin buttons handle their own typing/backspace
+        if (win.FocusWidget is Gtk.Editable)
+            return false;
+
         bool ctrl = (e.State & ModifierType.ControlMask) != 0;
         if (ctrl && (e.Keyval == Gdk.Constants.KEY_z || e.Keyval == Gdk.Constants.KEY_Z))
         {
@@ -412,21 +417,10 @@ rightSidebarContainer.Append(keepOutBox);
             PerformRotateSelected();
             return true;
         }
-        if (ctrl && (e.Keyval == Gdk.Constants.KEY_s || e.Keyval == Gdk.Constants.KEY_S))
-        {
-            Task discard = PerformSaveAsync();
-            return true;
-        }
-        if (ctrl && (e.Keyval == Gdk.Constants.KEY_o || e.Keyval == Gdk.Constants.KEY_O))
-        {
-            Task discard = PerformOpenAsync();
-            return true;
-        }
-
-
         if (e.Keyval == Gdk.Constants.KEY_Escape)
         {
             pendingLineStart = null;
+            selectedSet.Clear();
             selectedComp = null;
             RebuildPropertiesPanel();
             canvas.QueueDraw();
@@ -435,6 +429,7 @@ rightSidebarContainer.Append(keepOutBox);
         return false;
     };
     win.AddController(keyCtrl);
+
 
     Point2D ScreenToBoard(double sx, double sy) =>
     new((sx - panX) / zoom, (sy - panY) / zoom);
@@ -626,30 +621,48 @@ rightSidebarContainer.Append(keepOutBox);
         }
 
 
-        else
+        else // activeTool == "Select"
         {
             draggedControlPoint = -1;
             dragRecordedUndo = false;
-            if (selectedComp != null)
+            boxSelectStart = null;
+            boxSelectEnd = null;
+
+            // Only grab a control handle if a single item is selected and click is tightly on the handle (<= 8px)
+            if (selectedComp != null && selectedSet.Count == 1)
             {
                 for (int i = 0; i < selectedComp.ControlPoints.Count; i++)
                 {
                     var cp = selectedComp.ControlPoints[i];
-                    if (double.Hypot(boardPt.X - cp.X, boardPt.Y - cp.Y) <= 12.0)
+                    if (double.Hypot(boardPt.X - cp.X, boardPt.Y - cp.Y) <= 8.0)
                     {
                         draggedControlPoint = i;
                         break;
                     }
                 }
             }
+
             if (draggedControlPoint == -1)
             {
-                selectedComp = activeProject.GetRenderOrderedComponents()
-                               .Reverse()
-                               .FirstOrDefault(c => c.HitTest(boardPt));
+                var hit = activeProject.GetRenderOrderedComponents()
+                    .Reverse()
+                    .FirstOrDefault(c => c.HitTest(boardPt));
+
+                selectedSet.Clear();
+                if (hit != null)
+                {
+                    selectedSet.Add(hit);
+                    selectedComp = hit;
+                }
+                else
+                {
+                    selectedComp = null;
+                    boxSelectStart = boardPt;
+                    boxSelectEnd = boardPt;
+                }
             }
         }
-        RebuildPropertiesPanel();
+        RebuildPropertiesPanel(); // Guarantees deleteBtn & savePartBtn update every single click
         canvas.QueueDraw();
         click.SetState(Gtk.EventSequenceState.None);
     };
