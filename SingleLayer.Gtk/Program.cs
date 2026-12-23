@@ -642,11 +642,25 @@ rightSidebarContainer.Append(keepOutBox);
                 }
             }
 
-            if (draggedControlPoint == -1)
+                        if (draggedControlPoint == -1)
             {
-                var hit = activeProject.GetRenderOrderedComponents()
+                var candidates = activeProject.GetRenderOrderedComponents()
                     .Reverse()
-                    .FirstOrDefault(c => c.HitTest(boardPt));
+                    .Where(c => !copperOnlyView || c.Layer <= ComponentLayer.Pad)
+                    .Where(c => c.HitTest(boardPt))
+                    .ToList();
+
+                var hit = candidates.FirstOrDefault();
+
+                if (hit != null && selectedSet.Count == 1 && selectedComp != null && candidates.Count > 1)
+                {
+                    int currentIdx = candidates.IndexOf(selectedComp);
+                    bool cycleModifier = (click.GetCurrentEventState() & ModifierType.AltMask) != 0;
+                    if (cycleModifier && currentIdx >= 0)
+                    {
+                        hit = candidates[(currentIdx + 1) % candidates.Count];
+                    }
+                }
 
                 selectedSet.Clear();
                 if (hit != null)
