@@ -1,0 +1,94 @@
+<PartDefinition Id="lgt8f-lqfp48" Name="LGT8F-LQFP48" Category="Modules">
+  <Pin X="0" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="60" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="80" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="100" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="120" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="140" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="160" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="180" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="200" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="220" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="240" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="260" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="280" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="300" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="320" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="340" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="360" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="380" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="60" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="80" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="100" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="120" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="140" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="160" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="180" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="200" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="220" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="240" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="260" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="280" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="300" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="320" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="340" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="360" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="380" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="20" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="60" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="80" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="100" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Text X="0" Y="0" Value="D3" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="20" Value="D4" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="40" Value="D31" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="60" Value="D35" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="80" Value="D36" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="100" Value="D32" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="120" Value="D37" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="140" Value="D38" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="160" Value="D5" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="180" Value="D6" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="200" Value="OC3A" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="220" Value="D7" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="240" Value="D39" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="260" Value="D8" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="280" Value="D9" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="300" Value="D10" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="320" Value="GND" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="340" Value="VCC" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="360" Value="D11" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="380" Value="D12" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="0" Value="VIN" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="20" Value="D34" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="40" Value="D2" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="60" Value="D33" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="80" Value="TXI" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="100" Value="RXO" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="120" Value="A9" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="140" Value="A8" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="160" Value="RST" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="180" Value="A5" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="200" Value="A4" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="220" Value="A3" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="240" Value="A2" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="260" Value="A1" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="280" Value="A0" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="300" Value="A7" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="320" Value="A10" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="340" Value="A6" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="360" Value="A11" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="120" Y="380" Value="D13" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Rect X="-40" Y="-20" Width="200" Height="420" Color="#26598C72" Fill="true" />
+  <Rect X="-40" Y="-20" Width="200" Height="420" Color="#D8D8E0E5" Fill="false" />
+  <Rect X="40" Y="360" Width="40" Height="40" Color="#26598C72" Fill="true" />
+  <Rect X="40" Y="360" Width="40" Height="40" Color="#D8D8E0E5" Fill="false" />
+  <Text X="40" Y="360" Value="USB" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="80" Y="80" Value="LGT8F328P" FontSizeMm="1.8" Rotation="1" Color="#F2F2F7F2" />
+  <Text X="60" Y="80" Value="LQFP48 NANO" FontSizeMm="1.8" Rotation="1" Color="#F2F2F7F2" />
+</PartDefinition>
