@@ -68,6 +68,18 @@ public static class PartCreator
                     shapes.Add(new PartCircleShape(center.X - originX, center.Y - originY, radius, new RgbColor(0.22, 0.22, 0.25, 0.45), Fill: true));
                     shapes.Add(new PartCircleShape(center.X - originX, center.Y - originY, radius, new RgbColor(0.85, 0.85, 0.88, 0.90), Fill: false));
                     break;
+                case SilkText txt:
+    var tp = txt.ControlPoints[0];
+    shapes.Add(new PartTextShape(
+        X: tp.X - originX,
+        Y: tp.Y - originY,
+        Text: txt.Text,
+        FontSizeMm: txt.FontSizeMm,
+        RotationQuarterTurns: txt.RotationQuarterTurns,
+        Color: new RgbColor(0.95, 0.95, 0.97, 0.95)
+    ));
+    break;
+
 
                 case LineSegmentComponent line: // SilkLine, CopperTrace, or Jumper outlines
                     var a = line.ControlPoints[0];
@@ -160,6 +172,16 @@ public static class PartCreator
                         new XAttribute("Width", l.Width.ToString(CultureInfo.InvariantCulture)),
                         new XAttribute("Color", ToHexColor(l.Color))));
                     break;
+                    case PartTextShape t:
+    root.Add(new XElement("Text",
+        new XAttribute("X", t.X.ToString(CultureInfo.InvariantCulture)),
+        new XAttribute("Y", t.Y.ToString(CultureInfo.InvariantCulture)),
+        new XAttribute("Value", t.Text),
+        new XAttribute("FontSizeMm", t.FontSizeMm.ToString("0.##", CultureInfo.InvariantCulture)),
+        new XAttribute("Rotation", t.RotationQuarterTurns),
+        new XAttribute("Color", ToHexColor(t.Color))));
+    break;
+
             }
         }
 

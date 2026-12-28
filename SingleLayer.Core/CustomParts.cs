@@ -7,6 +7,14 @@ public sealed record PartPinDef(double OffsetX, double OffsetY, double PadDiamet
 
 public abstract record PartShapeDef;
 public sealed record PartRectShape(double X, double Y, double Width, double Height, RgbColor Color, bool Fill) : PartShapeDef;
+public sealed record PartTextShape(
+    double X,
+    double Y,
+    string Text,
+    double FontSizeMm,
+    int RotationQuarterTurns,
+    RgbColor Color) : PartShapeDef;
+
 public sealed record PartCircleShape(double CenterX, double CenterY, double Radius, RgbColor Color, bool Fill) : PartShapeDef;
 public sealed record PartLineShape(double X1, double Y1, double X2, double Y2, double Width, RgbColor Color) : PartShapeDef;
 
@@ -58,6 +66,16 @@ public sealed class PartDefinition
                         ParseDouble(el, "X2", 20), ParseDouble(el, "Y2", 20),
                         ParseDouble(el, "Width", 2.0), color));
                     break;
+                 case "Text":
+    shapes.Add(new PartTextShape(
+        X: ParseDouble(el, "X", 0),
+        Y: ParseDouble(el, "Y", 0),
+        Text: (string?)el.Attribute("Value") ?? "",
+        FontSizeMm: ParseDouble(el, "FontSizeMm", 1.6),
+        RotationQuarterTurns: int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture),
+        Color: ParseColor((string?)el.Attribute("Color"), new RgbColor(0.95, 0.95, 0.97, 0.95))));
+    break;
+   
             }
         }
 
@@ -177,6 +195,14 @@ public sealed class CustomPartComponent(PartDefinition definition, Point2D ancho
                     gfx.SetLineWidth(l.Width);
                     gfx.DrawLine(p1, p2);
                     break;
+                case PartTextShape t:
+    var textPos = GeometryHelper.RotatePoint90(new Point2D(origin.X + t.X, origin.Y + t.Y), origin, RotationQuarterTurns);
+    double fontPx = Size.Mm(t.FontSizeMm).ToPixels();
+    int totalRotation = (t.RotationQuarterTurns + RotationQuarterTurns) % 4;
+    gfx.SetColor(isSelected ? RgbColor.SelectionCyan : t.Color);
+    gfx.DrawText(textPos, t.Text, fontPx, totalRotation);
+    break;
+
             }
         }
     }

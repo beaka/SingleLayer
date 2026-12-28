@@ -31,10 +31,15 @@ app.OnActivate += (sender, _) =>
     bool copperOnlyView = false;
     ISingleLayerComponent? selectedComp = null;
     int draggedControlPoint = -1;
+    bool isDraggingSelection = false;
+    Point2D lastSnappedDragPt = new(0, 0);
+
     bool dragRecordedUndo = false;
     Point2D? pendingLineStart = null;
     Point2D cursorSnapped = new(0, 0);
     var selectedSet = new HashSet<ISingleLayerComponent>();
+    var clipboardItems = new List<ISingleLayerComponent>();
+    int pasteCount = 0;
     Point2D? boxSelectStart = null;
     Point2D? boxSelectEnd = null;
 
@@ -67,6 +72,7 @@ app.OnActivate += (sender, _) =>
     double zoom = 1.2, panX = 60, panY = 60, panStartX = 0, panStartY = 0;
 
     var canvas = Gtk.DrawingArea.New();
+    canvas.Focusable = true;
     canvas.Hexpand = true;
     canvas.Vexpand = true;
     canvas.Focusable = true;
@@ -78,39 +84,39 @@ app.OnActivate += (sender, _) =>
     propsBox.MarginStart = 16;
     propsBox.MarginEnd = 16;
     propsBox.WidthRequest = 260;
-    
+
     var rightSidebarContainer = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
-propsBox.Vexpand = true;
-rightSidebarContainer.Append(propsBox);
-rightSidebarContainer.Append(Gtk.Separator.New(Gtk.Orientation.Horizontal));
+    propsBox.Vexpand = true;
+    rightSidebarContainer.Append(propsBox);
+    rightSidebarContainer.Append(Gtk.Separator.New(Gtk.Orientation.Horizontal));
 
-var keepOutBox = Gtk.Box.New(Gtk.Orientation.Vertical, 6);
-keepOutBox.MarginTop = 6;
-keepOutBox.MarginBottom = 12;
-keepOutBox.MarginStart = 16;
-keepOutBox.MarginEnd = 16;
+    var keepOutBox = Gtk.Box.New(Gtk.Orientation.Vertical, 6);
+    keepOutBox.MarginTop = 6;
+    keepOutBox.MarginBottom = 12;
+    keepOutBox.MarginStart = 16;
+    keepOutBox.MarginEnd = 16;
 
-var koLabel = Gtk.Label.New("Outlines & Keep-Outs");
-koLabel.Xalign = 0;
-koLabel.AddCssClass("heading");
-keepOutBox.Append(koLabel);
+    var koLabel = Gtk.Label.New("Outlines & Keep-Outs");
+    koLabel.Xalign = 0;
+    koLabel.AddCssClass("heading");
+    keepOutBox.Append(koLabel);
 
-var koRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 6);
-koRow.AddCssClass("linked");
-foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
-{
-    var btn = Gtk.Button.NewWithLabel(label);
-    btn.Hexpand = true;
-    btn.OnClicked += (senderBtn, args) =>
+    var koRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 6);
+    koRow.AddCssClass("linked");
+    foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
     {
-        activeTool = toolId;
-        pendingLineStart = null;
-        canvas.QueueDraw();
-    };
-    koRow.Append(btn);
-}
-keepOutBox.Append(koRow);
-rightSidebarContainer.Append(keepOutBox);
+        var btn = Gtk.Button.NewWithLabel(label);
+        btn.Hexpand = true;
+        btn.OnClicked += (senderBtn, args) =>
+        {
+            activeTool = toolId;
+            pendingLineStart = null;
+            canvas.QueueDraw();
+        };
+        koRow.Append(btn);
+    }
+    keepOutBox.Append(koRow);
+    rightSidebarContainer.Append(keepOutBox);
 
 
 
@@ -118,6 +124,14 @@ rightSidebarContainer.Append(keepOutBox);
     var undoBtn = Gtk.Button.NewFromIconName("edit-undo-symbolic");
     undoBtn.TooltipText = "Undo (Ctrl+Z)";
     undoBtn.Sensitive = false;
+
+    var copyBtn = Gtk.Button.NewFromIconName("edit-copy-symbolic");
+    copyBtn.TooltipText = "Copy Selected (Ctrl+C)";
+    copyBtn.Sensitive = false;
+
+    var pasteBtn = Gtk.Button.NewFromIconName("edit-paste-symbolic");
+    pasteBtn.TooltipText = "Paste (Ctrl+V)";
+    pasteBtn.Sensitive = false;
 
     var deleteBtn = Gtk.Button.NewFromIconName("user-trash-symbolic");
     deleteBtn.TooltipText = "Delete Selected (Delete)";
@@ -140,7 +154,10 @@ rightSidebarContainer.Append(keepOutBox);
         deleteBtn.Sensitive = selectedSet.Count > 0;
         rotateBtn.Sensitive = selectedComp != null;
         savePartBtn.Sensitive = selectedSet.Count > 0;
+        copyBtn.Sensitive = selectedSet.Count > 0;
+        pasteBtn.Sensitive = clipboardItems.Count > 0;
     }
+
 
 
 
@@ -224,37 +241,37 @@ rightSidebarContainer.Append(keepOutBox);
             }));
         }
         else if (selectedComp is SilkText silkText)
-{
-    var textLbl = Gtk.Label.New("Label Text");
-    textLbl.Xalign = 0;
-    textLbl.AddCssClass("dim-label");
-
-    var entry = Gtk.Entry.New();
-    entry.SetText(silkText.Text);
-    bool recordedTextUndo = false;
-    entry.OnChanged += (eSender, args) =>
-    {
-        if (!recordedTextUndo)
         {
-            undoManager.RecordSnapshot(activeProject);
-            recordedTextUndo = true;
-            RefreshActionButtons();
+            var textLbl = Gtk.Label.New("Label Text");
+            textLbl.Xalign = 0;
+            textLbl.AddCssClass("dim-label");
+
+            var entry = Gtk.Entry.New();
+            entry.SetText(silkText.Text);
+            bool recordedTextUndo = false;
+            entry.OnChanged += (eSender, args) =>
+            {
+                if (!recordedTextUndo)
+                {
+                    undoManager.RecordSnapshot(activeProject);
+                    recordedTextUndo = true;
+                    RefreshActionButtons();
+                }
+                silkText.Text = entry.GetText() ?? "";
+                canvas.QueueDraw();
+            };
+
+            propsBox.Append(textLbl);
+            propsBox.Append(entry);
+
+            propsBox.Append(MakeMmSpinner("Text Height (mm)", silkText.FontSizeMm, 0.8, 10.0, 0.2, val =>
+            {
+                undoManager.RecordSnapshot(activeProject);
+                silkText.FontSizeMm = val;
+                RefreshActionButtons();
+                canvas.QueueDraw();
+            }));
         }
-        silkText.Text = entry.GetText() ?? "";
-        canvas.QueueDraw();
-    };
-
-    propsBox.Append(textLbl);
-    propsBox.Append(entry);
-
-    propsBox.Append(MakeMmSpinner("Text Height (mm)", silkText.FontSizeMm, 0.8, 10.0, 0.2, val =>
-    {
-        undoManager.RecordSnapshot(activeProject);
-        silkText.FontSizeMm = val;
-        RefreshActionButtons();
-        canvas.QueueDraw();
-    }));
-}
 
         else if (selectedComp is Jumper jumper)
         {
@@ -389,6 +406,61 @@ rightSidebarContainer.Append(keepOutBox);
     }
 
 
+
+    void PerformCopy()
+    {
+        var items = selectedSet.Where(c => c is not BoardBaseComponent).ToList();
+        if (items.Count == 0) return;
+
+        clipboardItems.Clear();
+        foreach (var item in items)
+            clipboardItems.Add(item.Clone());
+
+        pasteCount = 0;
+        Console.WriteLine($"Copied {clipboardItems.Count} item(s).");
+        RefreshActionButtons();
+    }
+
+    void PerformPaste()
+    {
+        if (clipboardItems.Count == 0) return;
+
+        undoManager.RecordSnapshot(activeProject);
+        pasteCount++;
+        double step = Math.Max(20.0, activeProject.GridSpacing.ToPixels());
+        double offset = step * pasteCount;
+
+        selectedSet.Clear();
+        foreach (var template in clipboardItems)
+        {
+            var copy = template.Clone();
+            for (int i = 0; i < copy.ControlPoints.Count; i++)
+            {
+                var pt = copy.ControlPoints[i];
+                copy.MoveControlPoint(i, new Point2D(pt.X + offset, pt.Y + offset));
+            }
+            activeProject.AddComponent(copy);
+            selectedSet.Add(copy);
+        }
+
+        selectedComp = selectedSet.FirstOrDefault();
+        RebuildPropertiesPanel();
+        canvas.QueueDraw();
+        Console.WriteLine($"Pasted {selectedSet.Count} item(s) at offset +{offset}px.");
+    }
+    var copyAction = Gio.SimpleAction.New("copy", null);
+    copyAction.OnActivate += (act, args) => PerformCopy();
+    win.AddAction(copyAction);
+    app.SetAccelsForAction("win.copy", ["<Control>c"]);
+
+    var pasteAction = Gio.SimpleAction.New("paste", null);
+    pasteAction.OnActivate += (act, args) => PerformPaste();
+    win.AddAction(pasteAction);
+    app.SetAccelsForAction("win.paste", ["<Control>v"]);
+
+    copyBtn.OnClicked += (btn, args) => PerformCopy();
+    pasteBtn.OnClicked += (btn, args) => PerformPaste();
+
     undoBtn.OnClicked += (_, _) => PerformUndo();
     deleteBtn.OnClicked += (_, _) => PerformDeleteSelected();
 
@@ -397,16 +469,30 @@ rightSidebarContainer.Append(keepOutBox);
     keyCtrl.PropagationPhase = Gtk.PropagationPhase.Capture;
     keyCtrl.OnKeyPressed += (ctrlSender, e) =>
     {
-        // Let text entries and spin buttons handle their own typing/backspace
-        if (win.FocusWidget is Gtk.Editable)
+        bool ctrl = (e.State & Gdk.ModifierType.ControlMask) != 0;
+
+        // Only let text entries intercept keys when NOT holding Ctrl (or when typing in a text box)
+        if (!ctrl && win.FocusWidget is Gtk.Editable)
+            return false;
+        if (ctrl && win.FocusWidget is Gtk.Entry)
             return false;
 
-        bool ctrl = (e.State & ModifierType.ControlMask) != 0;
         if (ctrl && (e.Keyval == Gdk.Constants.KEY_z || e.Keyval == Gdk.Constants.KEY_Z))
         {
             PerformUndo();
             return true;
         }
+        if (ctrl && (e.Keyval == Gdk.Constants.KEY_c || e.Keyval == Gdk.Constants.KEY_C))
+        {
+            PerformCopy();
+            return true;
+        }
+        if (ctrl && (e.Keyval == Gdk.Constants.KEY_v || e.Keyval == Gdk.Constants.KEY_V))
+        {
+            PerformPaste();
+            return true;
+        }
+
         if (e.Keyval == Gdk.Constants.KEY_Delete || e.Keyval == Gdk.Constants.KEY_BackSpace)
         {
             PerformDeleteSelected();
@@ -504,18 +590,18 @@ rightSidebarContainer.Append(keepOutBox);
         }
 
         if (pendingLineStart is Point2D startPt)
-{
-    if (activeTool == "SilkRect")
-        new SilkRect(startPt, cursorSnapped).Draw(gfx, isSelected: true);
-    else if (activeTool == "SilkCircle")
-        new SilkCircle(startPt, cursorSnapped).Draw(gfx, isSelected: true);
-    else
-    {
-        gfx.SetColor(activeTool == "Jumper" ? RgbColor.JumperRed : activeTool == "SilkLine" ? new RgbColor(0.95, 0.95, 0.97) : RgbColor.Copper);
-        gfx.SetLineWidth(activeTool == "SilkLine" ? 2.0 : 4.0);
-        gfx.DrawLine(startPt, cursorSnapped);
-    }
-}
+        {
+            if (activeTool == "SilkRect")
+                new SilkRect(startPt, cursorSnapped).Draw(gfx, isSelected: true);
+            else if (activeTool == "SilkCircle")
+                new SilkCircle(startPt, cursorSnapped).Draw(gfx, isSelected: true);
+            else
+            {
+                gfx.SetColor(activeTool == "Jumper" ? RgbColor.JumperRed : activeTool == "SilkLine" ? new RgbColor(0.95, 0.95, 0.97) : RgbColor.Copper);
+                gfx.SetLineWidth(activeTool == "SilkLine" ? 2.0 : 4.0);
+                gfx.DrawLine(startPt, cursorSnapped);
+            }
+        }
 
     });
 
@@ -567,28 +653,28 @@ rightSidebarContainer.Append(keepOutBox);
             selectedComp = hdr;
         }
         else if (activeTool is "CopperTrace" or "Jumper" or "Resistor" or "SilkLine" or "SilkRect" or "SilkCircle")
-{
-    if (pendingLineStart == null)
-        pendingLineStart = snapped;
-    else
-    {
-        undoManager.RecordSnapshot(activeProject);
-        ISingleLayerComponent shape = activeTool switch
         {
-            "Jumper" => new Jumper(pendingLineStart.Value, snapped),
-            "Resistor" => new AxialResistor(pendingLineStart.Value, snapped),
-            "SilkLine" => new SilkLine(pendingLineStart.Value, snapped),
-            "SilkRect" => new SilkRect(pendingLineStart.Value, snapped),
-            "SilkCircle" => new SilkCircle(pendingLineStart.Value, snapped),
-            _ => new CopperTrace(pendingLineStart.Value, snapped)
-        };
-        activeProject.AddComponent(shape);
-        selectedSet.Clear();
-        selectedSet.Add(shape);
-        selectedComp = shape;
-        pendingLineStart = null;
-    }
-}
+            if (pendingLineStart == null)
+                pendingLineStart = snapped;
+            else
+            {
+                undoManager.RecordSnapshot(activeProject);
+                ISingleLayerComponent shape = activeTool switch
+            {
+                "Jumper" => new Jumper(pendingLineStart.Value, snapped),
+                    "Resistor" => new AxialResistor(pendingLineStart.Value, snapped),
+                    "SilkLine" => new SilkLine(pendingLineStart.Value, snapped),
+                    "SilkRect" => new SilkRect(pendingLineStart.Value, snapped),
+                    "SilkCircle" => new SilkCircle(pendingLineStart.Value, snapped),
+                    _ => new CopperTrace(pendingLineStart.Value, snapped)
+                };
+                activeProject.AddComponent(shape);
+                selectedSet.Clear();
+                selectedSet.Add(shape);
+                selectedComp = shape;
+                pendingLineStart = null;
+            }
+        }
         else if (activeTool.StartsWith("custom:"))
         {
             string partId = activeTool["custom:".Length..];
@@ -602,14 +688,14 @@ rightSidebarContainer.Append(keepOutBox);
             }
         }
         else if (activeTool == "SilkText")
-{
-    undoManager.RecordSnapshot(activeProject);
-    var lbl = new SilkText(snapped, "R1");
-    activeProject.AddComponent(lbl);
-    selectedSet.Clear();
-    selectedSet.Add(lbl);
-    selectedComp = lbl;
-}
+        {
+            undoManager.RecordSnapshot(activeProject);
+            var lbl = new SilkText(snapped, "R1");
+            activeProject.AddComponent(lbl);
+            selectedSet.Clear();
+            selectedSet.Add(lbl);
+            selectedComp = lbl;
+        }
         else if (activeTool == "TrackCut")
         {
             undoManager.RecordSnapshot(activeProject);
@@ -642,39 +728,52 @@ rightSidebarContainer.Append(keepOutBox);
                 }
             }
 
-                        if (draggedControlPoint == -1)
+            isDraggingSelection = false;
+
+            if (draggedControlPoint == -1)
             {
                 var candidates = activeProject.GetRenderOrderedComponents()
-                    .Reverse()
-                    .Where(c => !copperOnlyView || c.Layer <= ComponentLayer.Pad)
-                    .Where(c => c.HitTest(boardPt))
-                    .ToList();
+                                 .Reverse()
+                                 .Where(c => !copperOnlyView || c.Layer <= ComponentLayer.Pad)
+                                 .Where(c => c.HitTest(boardPt))
+                                 .ToList();
 
                 var hit = candidates.FirstOrDefault();
 
-                if (hit != null && selectedSet.Count == 1 && selectedComp != null && candidates.Count > 1)
+                if (hit != null && selectedSet.Contains(hit))
                 {
-                    int currentIdx = candidates.IndexOf(selectedComp);
-                    bool cycleModifier = (click.GetCurrentEventState() & ModifierType.AltMask) != 0;
-                    if (cycleModifier && currentIdx >= 0)
-                    {
-                        hit = candidates[(currentIdx + 1) % candidates.Count];
-                    }
-                }
-
-                selectedSet.Clear();
-                if (hit != null)
-                {
-                    selectedSet.Add(hit);
+                    // Clicked an item already in the selection: keep selection and prepare group drag
                     selectedComp = hit;
+                    isDraggingSelection = true;
+                    lastSnappedDragPt = activeProject.SnapPoint(boardPt);
                 }
                 else
                 {
-                    selectedComp = null;
-                    boxSelectStart = boardPt;
-                    boxSelectEnd = boardPt;
+                    if (hit != null && selectedSet.Count == 1 && selectedComp != null && candidates.Count > 1)
+                    {
+                        int currentIdx = candidates.IndexOf(selectedComp);
+                        bool cycleModifier = (click.GetCurrentEventState() & ModifierType.AltMask) != 0;
+                        if (cycleModifier && currentIdx >= 0)
+                            hit = candidates[(currentIdx + 1) % candidates.Count];
+                    }
+
+                    selectedSet.Clear();
+                    if (hit != null)
+                    {
+                        selectedSet.Add(hit);
+                        selectedComp = hit;
+                        isDraggingSelection = true;
+                        lastSnappedDragPt = activeProject.SnapPoint(boardPt);
+                    }
+                    else
+                    {
+                        selectedComp = null;
+                        boxSelectStart = boardPt;
+                        boxSelectEnd = boardPt;
+                    }
                 }
             }
+
         }
         RebuildPropertiesPanel(); // Guarantees deleteBtn & savePartBtn update every single click
         canvas.QueueDraw();
@@ -713,6 +812,34 @@ rightSidebarContainer.Append(keepOutBox);
             selectedComp.MoveControlPoint(draggedControlPoint, snapped);
             canvas.QueueDraw();
         }
+        else if (isDraggingSelection && selectedSet.Count > 0)
+        {
+            leftDrag.GetStartPoint(out double sx, out double sy);
+            var currentSnapped = activeProject.SnapPoint(ScreenToBoard(sx + e.OffsetX, sy + e.OffsetY));
+            double dx = currentSnapped.X - lastSnappedDragPt.X;
+            double dy = currentSnapped.Y - lastSnappedDragPt.Y;
+
+            if (dx != 0 || dy != 0)
+            {
+                if (!dragRecordedUndo)
+                {
+                    undoManager.RecordSnapshot(activeProject);
+                    dragRecordedUndo = true;
+                    RefreshActionButtons();
+                }
+
+                foreach (var item in selectedSet)
+                {
+                    for (int i = 0; i < item.ControlPoints.Count; i++)
+                    {
+                        var pt = item.ControlPoints[i];
+                        item.MoveControlPoint(i, new Point2D(pt.X + dx, pt.Y + dy));
+                    }
+                }
+                lastSnappedDragPt = currentSnapped;
+                canvas.QueueDraw();
+            }
+        }
         else if (boxSelectStart != null)
         {
             leftDrag.GetStartPoint(out double sx, out double sy);
@@ -720,6 +847,7 @@ rightSidebarContainer.Append(keepOutBox);
             canvas.QueueDraw();
         }
     };
+
 
 
     leftDrag.OnDragEnd += (gesture, e) =>
@@ -748,6 +876,7 @@ rightSidebarContainer.Append(keepOutBox);
         boxSelectStart = null;
         boxSelectEnd = null;
         canvas.QueueDraw();
+        isDraggingSelection = false;
     };
     canvas.AddController(leftDrag);
 
@@ -770,9 +899,9 @@ rightSidebarContainer.Append(keepOutBox);
     splitView.Content = canvas;
     splitView.Sidebar = propsBox;
     splitView.Collapsed = false; // Start open
-    
+
     // Point splitView.Sidebar to rightSidebarContainer instead of propsBox:
-splitView.Sidebar = rightSidebarContainer;
+    splitView.Sidebar = rightSidebarContainer;
 
     var toggleSidebarBtn = Gtk.ToggleButton.NewWithLabel("Properties");
     toggleSidebarBtn.TooltipText = "Show/Hide Properties Sidebar";
@@ -1035,6 +1164,8 @@ splitView.Sidebar = rightSidebarContainer;
     header.PackStart(saveBtn);
     header.PackStart(exportBtn);
     header.PackStart(undoBtn);
+    header.PackStart(copyBtn);
+    header.PackStart(pasteBtn);
     header.PackStart(deleteBtn);
     header.PackStart(rotateBtn);
     header.PackEnd(toggleSidebarBtn);
