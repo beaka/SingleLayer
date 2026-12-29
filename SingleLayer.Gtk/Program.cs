@@ -11,6 +11,10 @@ app.OnActivate += (sender, _) =>
     var win = Adw.ApplicationWindow.New((Adw.Application)sender);
     win.Title = "SingleLayer";
     win.SetDefaultSize(1200, 800);
+    
+    Gtk.ToggleButton? groupLeader = null;
+    Gtk.ToggleButton? selectToolBtn = null;
+    var outlineButtons = new List<Gtk.ToggleButton>();
 
     var stack = Gtk.Stack.New();
     stack.TransitionType = Gtk.StackTransitionType.Crossfade;
@@ -103,15 +107,22 @@ app.OnActivate += (sender, _) =>
 
     var koRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 6);
     koRow.AddCssClass("linked");
-    foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
+     foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
     {
-        var btn = Gtk.Button.NewWithLabel(label);
+        var btn = Gtk.ToggleButton.NewWithLabel(label);
         btn.Hexpand = true;
-        btn.OnClicked += (senderBtn, args) =>
+        outlineButtons.Add(btn);
+        if (groupLeader != null)
+            btn.SetGroup(groupLeader);
+
+        btn.OnToggled += (senderBtn, args) =>
         {
-            activeTool = toolId;
-            pendingLineStart = null;
-            canvas.QueueDraw();
+            if (senderBtn.Active)
+            {
+                activeTool = toolId;
+                pendingLineStart = null;
+                canvas.QueueDraw();
+            }
         };
         koRow.Append(btn);
     }
@@ -508,6 +519,7 @@ app.OnActivate += (sender, _) =>
             pendingLineStart = null;
             selectedSet.Clear();
             selectedComp = null;
+            selectToolBtn?.SetActive(true);
             RebuildPropertiesPanel();
             canvas.QueueDraw();
             return true;
@@ -941,15 +953,15 @@ app.OnActivate += (sender, _) =>
              ("Header4", "Header-4")
          ])
     };
+    
+    
 
     void RebuildLeftPalette()
     {
-        // 1. Clear existing buttons/expanders before rebuilding
+        groupLeader = null; // Assign outer variable (do NOT re-declare with 'Gtk.ToggleButton?')
         while (paletteBox.GetFirstChild() is Gtk.Widget child)
             paletteBox.Remove(child);
-
-
-        Gtk.ToggleButton? groupLeader = null;
+        
         foreach (var (categoryName, items) in categories)
         {
             var catBox = Gtk.Box.New(Gtk.Orientation.Vertical, 4);
@@ -1000,6 +1012,8 @@ app.OnActivate += (sender, _) =>
                         canvas.QueueDraw();
                     }
                 };
+                if (toolId == "Select")
+        selectToolBtn = btn;
                 catBox.Append(btn);
             }
 
@@ -1007,6 +1021,11 @@ app.OnActivate += (sender, _) =>
             expander.Expanded = true;
             expander.Child = catBox;
             paletteBox.Append(expander);
+        }
+        if (groupLeader != null)
+        {
+            foreach (var ob in outlineButtons)
+                ob.SetGroup(groupLeader);
         }
     }
 
