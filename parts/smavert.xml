@@ -1,0 +1,10 @@
+<PartDefinition Id="smavert" Name="SMAVERT" Category="Parts">
+  <Pin X="0" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="20" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Rect X="-20" Y="-20" Width="80" Height="80" Color="#26598C72" Fill="true" />
+  <Rect X="-20" Y="-20" Width="80" Height="80" Color="#D8D8E0E5" Fill="false" />
+  <Text X="0" Y="40" Value="SMA" FontSizeMm="2" Rotation="0" Color="#F2F2F7F2" />
+</PartDefinition>

@@ -25,7 +25,9 @@ Created with the help of Google Gemini
 * **True 1:1 Physical-Scale PDF Export:** Exports directly via Cairo (`72 DPI` PDF points) with **Copper-Only Black & White Etch Mask** mode and **Horizontal Mirroring** ready for toner transfer or photoresist UV exposure.
 * **Human-Readable XML Project Files:** Save and reload board layouts cleanly with full undo history.
 * **Multi-Selection & Copy/Paste:** Drag a rubber-band box to select multiple pads, traces, parts, or labels, drag the entire group together across the grid, or duplicate selections with `Ctrl + C` / `Ctrl + V` (or the header **Copy** / **Paste** buttons).
-- **Custom Parts with Pin Labels:** Any silkscreen text labels (`GND`, `5V`, `D2`, `A0`) included in a **Save as Part** selection are saved as `<Text>` elements inside the part's `.xml` definition and rotate automatically with the part.
+* **Custom Parts with Pin Labels:** Any silkscreen text labels (`GND`, `5V`, `D2`, `A0`) included in a **Save as Part** selection are saved as `<Text>` elements inside the part's `.xml` definition and rotate automatically with the part.
+* **Free Off-Grid Placement** | Hold `Shift` while clicking or dragging 
+* **Switch Grid Spacing (Imperial / Metric)** | Header **Grid** dropdown (`0.1"`, `0.05"`, `2.0 mm`, `1.0 mm`, `0.5 mm`) 
 
 
 ---
@@ -88,10 +90,6 @@ sudo pacman -S dotnet-sdk gtk4 libadwaita
 | **Cancel Active Line / Clear Selection** | `Escape` |
 | **Save Project** | `Ctrl + S` (or **Save** button) |
 | **Open Project** | `Ctrl + O` (or **Open** button) |
-| **Move Selected Group** | `Left Drag` on any selected item |
-| **Copy / Paste Selection** | `Ctrl + C` / `Ctrl + V` (or **Copy** / **Paste** buttons) |
-| **Select Trace Under Part** | `Left Click` in **Copper View** (or `Alt + Click` in normal view) |
-
 
 ---
 
@@ -107,7 +105,6 @@ SingleLayer automatically loads any `.xml` footprint files placed in **`~/Single
   <Pin X="40" Y="0" PadMm="1.9" HoleMm="0.8" />
   <Circle X="20" Y="-4" Radius="18" Color="#2a2a2e73" Fill="true" />
   <Line X1="4" Y1="6" X2="36" Y2="6" Width="2.5" Color="#b0b0b5e6" />
-  <Text X="2" Y="-10" Value="E  B  C" FontSizeMm="1.4" Rotation="0" Color="#f2f2f7f2" />
 </PartDefinition>
 ```
 

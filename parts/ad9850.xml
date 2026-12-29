@@ -1,0 +1,45 @@
+<PartDefinition Id="ad9850" Name="AD9850" Category="Modules">
+  <Pin X="0" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="60" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="80" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="100" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="120" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="140" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="160" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="40" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="60" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="80" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="100" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="120" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="140" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="160" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="0" Y="180" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="180" Y="180" PadMm="2.2" HoleMm="0.9" />
+  <Rect X="-20" Y="-80" Width="220" Height="300" Color="#26598C72" Fill="true" />
+  <Rect X="-20" Y="-80" Width="220" Height="300" Color="#D8D8E0E5" Fill="false" />
+  <Text X="40" Y="-20" Value="AD9850" FontSizeMm="2.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="0" Value="VCC" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="20" Value="W_CLK" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="40" Value="FQ_UD" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="60" Value="D7" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="80" Value="RESET" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="100" Value="GND" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="120" Value="SQ1" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="140" Value="SQ2" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="160" Value="SINE1" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="0" Y="180" Value="SINE2" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="0" Value="VCC" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="20" Value="D0" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="40" Value="D1" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="60" Value="D2" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="80" Value="D3" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="100" Value="D4" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="120" Value="D5" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="140" Value="D6" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="160" Value="D7" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+  <Text X="160" Y="180" Value="GND" FontSizeMm="1.8" Rotation="0" Color="#F2F2F7F2" />
+</PartDefinition>

@@ -1,0 +1,19 @@
+<PartDefinition Id="si5351mod" Name="SI5351MOD" Category="Modules">
+  <Pin X="0" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="20" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="60" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="80" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="100" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="120" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Text X="0" Y="0" Value="0" FontSizeMm="2.2" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="20" Y="0" Value="1" FontSizeMm="2.2" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="40" Y="0" Value="2" FontSizeMm="2.2" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="60" Y="0" Value="SCL" FontSizeMm="1.8" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="80" Y="0" Value="SDA" FontSizeMm="1.8" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="100" Y="0" Value="GND" FontSizeMm="1.8" Rotation="3" Color="#F2F2F7F2" />
+  <Text X="120" Y="0" Value="VCC" FontSizeMm="1.8" Rotation="3" Color="#F2F2F7F2" />
+  <Rect X="-80" Y="-160" Width="260" Height="180" Color="#26598C72" Fill="true" />
+  <Rect X="-80" Y="-160" Width="260" Height="180" Color="#D8D8E0E5" Fill="false" />
+  <Text X="0" Y="-120" Value="SI5351" FontSizeMm="2.6" Rotation="0" Color="#F2F2F7F2" />
+</PartDefinition>

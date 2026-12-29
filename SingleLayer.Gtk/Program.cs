@@ -12,6 +12,8 @@ app.OnActivate += (sender, _) =>
     win.Title = "SingleLayer";
     win.SetDefaultSize(1200, 800);
     
+    bool isShiftDown = false;
+    
     Gtk.ToggleButton? groupLeader = null;
     Gtk.ToggleButton? selectToolBtn = null;
     var outlineButtons = new List<Gtk.ToggleButton>();
@@ -480,6 +482,9 @@ app.OnActivate += (sender, _) =>
     keyCtrl.PropagationPhase = Gtk.PropagationPhase.Capture;
     keyCtrl.OnKeyPressed += (ctrlSender, e) =>
     {
+		if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
+        isShiftDown = true;
+		
         bool ctrl = (e.State & Gdk.ModifierType.ControlMask) != 0;
 
         // Only let text entries intercept keys when NOT holding Ctrl (or when typing in a text box)
@@ -526,11 +531,20 @@ app.OnActivate += (sender, _) =>
         }
         return false;
     };
+    keyCtrl.OnKeyReleased += (ctrlSender, e) =>
+{
+    if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
+        isShiftDown = false;
+};
     win.AddController(keyCtrl);
 
 
     Point2D ScreenToBoard(double sx, double sy) =>
     new((sx - panX) / zoom, (sy - panY) / zoom);
+    
+        Point2D GetTargetPoint(Point2D rawBoardPt) =>
+    isShiftDown ? rawBoardPt : activeProject.SnapPoint(rawBoardPt);
+
 
     canvas.SetDrawFunc((_, cr, w, h) =>
     {
@@ -620,7 +634,7 @@ app.OnActivate += (sender, _) =>
     var motion = Gtk.EventControllerMotion.New();
     motion.OnMotion += (_, e) =>
     {
-        cursorSnapped = activeProject.SnapPoint(ScreenToBoard(e.X, e.Y));
+        cursorSnapped = GetTargetPoint(ScreenToBoard(e.X, e.Y));
         if (pendingLineStart != null) canvas.QueueDraw();
     };
     canvas.AddController(motion);
@@ -640,7 +654,7 @@ app.OnActivate += (sender, _) =>
     {
         canvas.GrabFocus();
         var boardPt = ScreenToBoard(e.X, e.Y);
-        var snapped = activeProject.SnapPoint(boardPt);
+        var snapped = GetTargetPoint(boardPt);
 
         if (activeTool == "Pad")
         {
@@ -820,7 +834,7 @@ app.OnActivate += (sender, _) =>
                 RefreshActionButtons();
             }
             leftDrag.GetStartPoint(out double sx, out double sy);
-            var snapped = activeProject.SnapPoint(ScreenToBoard(sx + e.OffsetX, sy + e.OffsetY));
+            var snapped = GetTargetPoint(ScreenToBoard(sx + e.OffsetX, sy + e.OffsetY));
             selectedComp.MoveControlPoint(draggedControlPoint, snapped);
             canvas.QueueDraw();
         }
@@ -1155,6 +1169,30 @@ app.OnActivate += (sender, _) =>
         canvas.QueueDraw();
     };
 
+    var gridOptions = new (string Label, Size Spacing)[]
+    {
+        ("Grid: 0.1\" (2.54mm)", Size.Inches(0.1)),
+        ("Grid: 0.05\" (1.27mm)", Size.Inches(0.05)),
+        ("Grid: 2.0 mm", Size.Mm(2.0)),
+        ("Grid: 1.0 mm", Size.Mm(1.0)),
+        ("Grid: 0.5 mm", Size.Mm(0.5))
+    };
+
+    var gridDropDown = Gtk.DropDown.NewFromStrings(gridOptions.Select(g => g.Label).ToArray());
+    gridDropDown.TooltipText = "Change snap grid (Hold Shift for free placement)";
+    gridDropDown.OnNotify += (sender, args) =>
+    {
+        if (args.Pspec.GetName() == "selected")
+        {
+            uint idx = gridDropDown.Selected;
+            if (idx < gridOptions.Length)
+            {
+                activeProject.GridSpacing = gridOptions[idx].Spacing;
+                canvas.QueueDraw();
+            }
+        }
+    };
+    
 
 
 
@@ -1189,6 +1227,7 @@ app.OnActivate += (sender, _) =>
     header.PackStart(rotateBtn);
     header.PackEnd(toggleSidebarBtn);
     header.PackEnd(copperViewBtn);
+    header.PackEnd(gridDropDown);
     header.PackStart(savePartBtn);
 
     foreach (var tpl in BuiltInTemplates.All)

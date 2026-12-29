@@ -1,0 +1,7 @@
+<PartDefinition Id="to-39" Name="TO-39" Category="Transistors">
+  <Pin X="0" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="20" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="20" PadMm="2.2" HoleMm="0.9" />
+  <Circle X="20" Y="20" Radius="40" Color="#38383F72" Fill="true" />
+  <Circle X="20" Y="20" Radius="40" Color="#D8D8E0E5" Fill="false" />
+</PartDefinition>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PartDefinition Id="ift-7mm-5pin" Name="7mm IFT (5-Pin)" Category="Inductors &amp; Transformers">
+  <!-- 3-Pin Primary Row (Pins 1, 2, 3 — 2.1mm / 17 units pitch) -->
+  <Pin X="12" Y="46" PadMm="1.7" HoleMm="0.8" />
+  <Pin X="29" Y="46" PadMm="1.7" HoleMm="0.8" />
+  <Pin X="46" Y="46" PadMm="1.7" HoleMm="0.8" />
+
+  <!-- 2-Pin Secondary Row (Pins 6, 4 — Pin 5 omitted) -->
+  <Pin X="12" Y="12" PadMm="1.7" HoleMm="0.8" />
+  <Pin X="46" Y="12" PadMm="1.7" HoleMm="0.8" />
+
+  <!-- Shield Can Ground Tabs (7.4mm / 58 units apart) -->
+  <Pin X="0"  Y="29" PadMm="2.4" HoleMm="1.3" />
+  <Pin X="58" Y="29" PadMm="2.4" HoleMm="1.3" />
+
+  <!-- 7.4mm x 7.4mm (58x58 units) Metal Can Outline -->
+  <Box X="0" Y="0" Width="58" Height="58" Color="#b0b0b5e6" Fill="false" />
+
+  <!-- Top Tuning Slug Circle -->
+  <Circle X="29" Y="29" Radius="11" Color="#2a2a2e73" Fill="true" />
+
+  <!-- Pin Number Labels -->
+  <Text X="9"  Y="37" Value="1" FontSizeMm="1.1" Rotation="0" Color="#f2f2f7f2" />
+  <Text X="26" Y="37" Value="2" FontSizeMm="1.1" Rotation="0" Color="#f2f2f7f2" />
+  <Text X="43" Y="37" Value="3" FontSizeMm="1.1" Rotation="0" Color="#f2f2f7f2" />
+  <Text X="9"  Y="19" Value="6" FontSizeMm="1.1" Rotation="0" Color="#f2f2f7f2" />
+  <Text X="43" Y="19" Value="4" FontSizeMm="1.1" Rotation="0" Color="#f2f2f7f2" />
+</PartDefinition>

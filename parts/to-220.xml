@@ -1,0 +1,9 @@
+<PartDefinition Id="to-220" Name="TO-220" Category="Transistors">
+  <Pin X="0" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="20" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Pin X="40" Y="0" PadMm="2.2" HoleMm="0.9" />
+  <Rect X="-20" Y="-20" Width="80" Height="40" Color="#26598C72" Fill="true" />
+  <Rect X="-20" Y="-20" Width="80" Height="40" Color="#D8D8E0E5" Fill="false" />
+  <Rect X="-20" Y="-20" Width="80" Height="60" Color="#26598C72" Fill="true" />
+  <Rect X="-20" Y="-20" Width="80" Height="60" Color="#D8D8E0E5" Fill="false" />
+</PartDefinition>
