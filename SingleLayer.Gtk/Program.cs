@@ -36,6 +36,7 @@ app.OnActivate += (sender, _) =>
     var undoManager = new UndoManager();
     string activeTool = "Select";
     double defaultTraceWidthMm = 1.2;
+    double defaultJumperWidthMm = 0.8;
     double defaultClearanceMm = 0.5;
     double defaultPadOuterMm = 2.2;
     double defaultPadHoleMm = 0.9;
@@ -66,6 +67,7 @@ app.OnActivate += (sender, _) =>
         ("Dip14", "DIP-14"),
         ("Dip16", "DIP-16"),
         ("Resistor", "Resistor"),
+        ("Capacitor", "Capacitor"),
         ("Header4", "Header-4")
     };
 
@@ -137,14 +139,14 @@ app.OnActivate += (sender, _) =>
     keepOutBox.Append(koRow);
     rightSidebarContainer.Append(keepOutBox);
 
-string? currentFilePath = null;
+    string? currentFilePath = null;
     bool isDirty = false;
 
     void UpdateWindowTitle()
     {
         string fileLabel = string.IsNullOrEmpty(currentFilePath)
-            ? activeProject.Title
-            : Path.GetFileName(currentFilePath);
+                           ? activeProject.Title
+                           : Path.GetFileName(currentFilePath);
         win.Title = isDirty ? $"SingleLayer — *{fileLabel}" : $"SingleLayer — {fileLabel}";
     }
 
@@ -236,7 +238,7 @@ string? currentFilePath = null;
 
         if (selectedComp == null)
         {
-                        if (activeTool is "CopperTrace" or "AutoRoute")
+            if (activeTool is "CopperTrace" or "AutoRoute")
             {
                 var toolHeader = Gtk.Label.New(activeTool == "AutoRoute" ? "Auto-Routed Trace" : "New Copper Trace");
                 toolHeader.Xalign = 0;
@@ -280,6 +282,20 @@ string? currentFilePath = null;
                 }));
                 return;
             }
+            if (activeTool == "Jumper")
+            {
+                var toolHeader = Gtk.Label.New("New Wire Jumper");
+                toolHeader.Xalign = 0;
+                toolHeader.AddCssClass("title-4");
+                propsBox.Append(toolHeader);
+
+                propsBox.Append(MakeMmSpinner("Default Wire Gauge (mm)", defaultJumperWidthMm, 0.3, 3.0, 0.1, val =>
+                {
+                    defaultJumperWidthMm = val;
+                    canvas.QueueDraw();
+                }));
+                return;
+            }
         }
 
         var headerLbl = Gtk.Label.New(selectedComp?.Name ?? "No Selection");
@@ -289,11 +305,40 @@ string? currentFilePath = null;
 
         if (selectedComp == null)
         {
-            var hint = Gtk.Label.New("Select a part or trace to edit its properties.");
-            hint.Wrap = true;
-            hint.Xalign = 0;
-            hint.AddCssClass("dim-label");
-            propsBox.Append(hint);
+            //var hint = Gtk.Label.New("Select a part or trace to edit its properties.");
+            //hint.Wrap = true;
+            //hint.Xalign = 0;
+            //hint.AddCssClass("dim-label");
+            //propsBox.Append(hint);
+            var board = activeProject.Components.OfType<BoardBaseComponent>().FirstOrDefault();
+            if (board != null)
+            {
+                var subLbl = Gtk.Label.New("Board Dimensions");
+                subLbl.Xalign = 0;
+                subLbl.AddCssClass("heading");
+                propsBox.Append(subLbl);
+
+                double wMm = Size.FromPixels(board.Width.ToPixels(), SizeUnit.Millimeters).Value;
+                double hMm = Size.FromPixels(board.Height.ToPixels(), SizeUnit.Millimeters).Value;
+
+                propsBox.Append(MakeMmSpinner("Board Width (mm)", wMm, 10, 500, 5, val =>
+                {
+                    undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
+                    board.MoveControlPoint(1, new Point2D(Size.Mm(val).ToPixels(), board.ControlPoints[1].Y));
+                    RefreshActionButtons();
+                    canvas.QueueDraw();
+                }));
+
+                propsBox.Append(MakeMmSpinner("Board Height (mm)", hMm, 10, 500, 5, val =>
+                {
+                    undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
+                    board.MoveControlPoint(1, new Point2D(board.ControlPoints[1].X, Size.Mm(val).ToPixels()));
+                    RefreshActionButtons();
+                    canvas.QueueDraw();
+                }));
+            }
         }
         else if (selectedComp is CopperTrace trace)
         {
@@ -411,19 +456,15 @@ string? currentFilePath = null;
         }
     }
 
-
-    
-
-
     async Task PerformSaveAsync(bool forceSaveAs = false)
     {
         if (!forceSaveAs && !string.IsNullOrEmpty(currentFilePath))
-{
-    ProjectSerializer.SaveToFile(activeProject, currentFilePath);
-    isDirty = false;
-    UpdateWindowTitle();
-    return;
-}
+        {
+            ProjectSerializer.SaveToFile(activeProject, currentFilePath);
+            isDirty = false;
+            UpdateWindowTitle();
+            return;
+        }
 
         var fileDialog = Gtk.FileDialog.New();
         fileDialog.Title = "Save PCB Project";
@@ -438,9 +479,10 @@ string? currentFilePath = null;
                 currentFilePath = path;
                 activeProject.Title = Path.GetFileNameWithoutExtension(path);
                 ProjectSerializer.SaveToFile(activeProject, path);
-                isDirty = false; UpdateWindowTitle();
+                isDirty = false;
+                UpdateWindowTitle();
                 win.Title = $"SingleLayer — {Path.GetFileName(path)}";
-                
+
             }
         }
         catch (Exception ex)
@@ -465,7 +507,7 @@ string? currentFilePath = null;
                 undoManager.Clear();
                 selectedComp = null;
                 pendingLineStart = null;
-                isDirty = false; 
+                isDirty = false;
                 UpdateWindowTitle();
                 RebuildPropertiesPanel();
                 stack.VisibleChildName = "workspace";
@@ -487,8 +529,8 @@ string? currentFilePath = null;
         }
 
         var dialog = Adw.AlertDialog.New(
-            "Save Changes?",
-            "Your current board has unsaved changes that will be lost.");
+                         "Save Changes?",
+                         "Your current board has unsaved changes that will be lost.");
 
         dialog.AddResponse("cancel", "Cancel");
         dialog.AddResponse("discard", "Discard");
@@ -522,7 +564,7 @@ string? currentFilePath = null;
             selectedComp = null;
             pendingLineStart = null;
             RebuildPropertiesPanel();
-            isDirty = false; 
+            isDirty = false;
             UpdateWindowTitle();
             canvas.QueueDraw();
         }
@@ -789,7 +831,7 @@ string? currentFilePath = null;
                 gfx.DrawRect(cp.X - 5, cp.Y - 5, 10, 10, fill: true);
             }
         }
-        if (isSnappedToPin && activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor")
+        if (isSnappedToPin && activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor" or "Capacitor")
         {
             gfx.SetColor(RgbColor.SelectionCyan);
             gfx.SetLineWidth(1.5);
@@ -830,7 +872,7 @@ string? currentFilePath = null;
     var motion = Gtk.EventControllerMotion.New();
     motion.OnMotion += (_, e) =>
     {
-        if (activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor") canvas.QueueDraw();
+        if (activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor" or "Capacitor") canvas.QueueDraw();
         cursorSnapped = GetTargetPoint(ScreenToBoard(e.X, e.Y));
         if (pendingLineStart != null) canvas.QueueDraw();
     };
@@ -881,7 +923,7 @@ string? currentFilePath = null;
             activeProject.AddComponent(hdr);
             selectedComp = hdr;
         }
-        else if (activeTool is "CopperTrace" or "Jumper" or "Resistor" or "SilkLine" or "SilkRect" or "SilkCircle")
+        else if (activeTool is "CopperTrace" or "Jumper" or "Resistor" or "Capacitor" or "SilkLine" or "SilkRect" or "SilkCircle")
         {
             if (pendingLineStart == null)
                 pendingLineStart = snapped;
@@ -891,8 +933,9 @@ string? currentFilePath = null;
                 MarkDirty();
                 ISingleLayerComponent shape = activeTool switch
             {
-                "Jumper" => new Jumper(pendingLineStart.Value, snapped),
+                "Jumper" => new Jumper(pendingLineStart.Value, snapped) { Thickness = Size.Mm(defaultJumperWidthMm) },
                     "Resistor" => new AxialResistor(pendingLineStart.Value, snapped),
+                    "Capacitor" => new AxialCapacitor(pendingLineStart.Value, snapped),
                     "SilkLine" => new SilkLine(pendingLineStart.Value, snapped),
                     "SilkRect" => new SilkRect(pendingLineStart.Value, snapped),
                     "SilkCircle" => new SilkCircle(pendingLineStart.Value, snapped),
@@ -913,18 +956,17 @@ string? currentFilePath = null;
             else
             {
                 var waypoints = SingleTraceRouter.RouteTrace(activeProject, pendingLineStart.Value, snapped, defaultTraceWidthMm, defaultClearanceMm);
-if (waypoints.Count >= 2)
+                if (waypoints.Count >= 2)
                 {
                     undoManager.RecordSnapshot(activeProject);
                     MarkDirty();
                     selectedSet.Clear();
+                    selectedComp = null;
                     for (int i = 0; i < waypoints.Count - 1; i++)
                     {
                         var seg = new CopperTrace(waypoints[i], waypoints[i + 1], Size.Mm(defaultTraceWidthMm));
                         activeProject.AddComponent(seg);
-                        selectedSet.Add(seg);
                     }
-                    selectedComp = selectedSet.FirstOrDefault();
                 }
                 else
                 {
@@ -1204,6 +1246,7 @@ if (waypoints.Count >= 2)
          ]),
         ("Parts", [
              ("Resistor", "Resistor"),
+             ("Capacitor", "Capacitor"),
              ("Header4", "Header-4")
          ])
     };
@@ -1222,12 +1265,15 @@ if (waypoints.Count >= 2)
             foreach (var (toolId, label) in items)
             {
                 var btn = Gtk.ToggleButton.NewWithLabel(label);
-                btn.Hexpand = false; //true;
+                btn.Hexpand = false;
                 if (groupLeader == null) {
                     groupLeader = btn;
                     btn.Active = true;
                 }
                 else btn.SetGroup(groupLeader);
+
+                if (toolId == "Select")
+                    selectToolBtn = btn;
 
                 btn.OnToggled += (senderBtn, args) =>
                 {
@@ -1235,12 +1281,17 @@ if (waypoints.Count >= 2)
                     {
                         activeTool = toolId;
                         pendingLineStart = null;
+                        if (toolId != "Select")
+                        {
+                            selectedSet.Clear();
+                            selectedComp = null;
+                        }
+                        RebuildPropertiesPanel();
                         canvas.QueueDraw();
                     }
                 };
                 catBox.Append(btn);
             }
-
             var expander = Gtk.Expander.New(categoryName);
             expander.Expanded = true;
             expander.Child = catBox;
@@ -1263,6 +1314,12 @@ if (waypoints.Count >= 2)
                     {
                         activeTool = toolId;
                         pendingLineStart = null;
+                        if (toolId != "Select")
+                        {
+                            selectedSet.Clear();
+                            selectedComp = null;
+                        }
+                        RebuildPropertiesPanel();
                         canvas.QueueDraw();
                     }
                 };
@@ -1432,19 +1489,19 @@ if (waypoints.Count >= 2)
             }
         }
     };
-    
-    win.OnCloseRequest += (_, _) =>
-{
-    if (!isDirty)
-        return false; // Allow window to close immediately
 
-    PromptIfUnsaved(() =>
+    win.OnCloseRequest += (_, _) =>
     {
-        isDirty = false;
-        win.Close();
-    });
-    return true; // Pause close until user chooses Save / Discard / Cancel
-};
+        if (!isDirty)
+            return false; // Allow window to close immediately
+
+        PromptIfUnsaved(() =>
+        {
+            isDirty = false;
+            win.Close();
+        });
+        return true; // Pause close until user chooses Save / Discard / Cancel
+    };
 
 
     var openBtn = Gtk.Button.NewWithLabel("Open");

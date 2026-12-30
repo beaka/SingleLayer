@@ -122,8 +122,6 @@ public sealed class DipIc : ISingleLayerComponent
             gfx.DrawCircle(pin, holeR, fill: true);
     }
 
-    
-
     public ISingleLayerComponent Clone() => new DipIc(_points[0], PinCount, Name);
 }
 
@@ -205,6 +203,67 @@ public sealed class AxialResistor(Point2D lead1, Point2D lead2, string valueLabe
         Name = Name, Thickness = Thickness
     };
 }
+
+public sealed class AxialCapacitor(Point2D lead1, Point2D lead2, string valueLabel = "10n")
+        : LineSegmentComponent(lead1, lead2, Size.Mm(2.5))
+{
+    public override string Name {
+        get;
+        set;
+    } = $"Capacitor ({valueLabel})";
+    public string ValueLabel {
+        get;
+        set;
+    } = valueLabel;
+    public override ComponentLayer Layer => ComponentLayer.Component;
+
+    public override void Draw(IGraphicsContext gfx, bool isSelected, bool etchMaskMode = false, bool hideTopBodies = false)
+    {
+        var (a, b) = (ControlPoints[0], ControlPoints[1]);
+        double padR = Size.Mm(2.0).ToPixels() / 2.0;
+
+        // 1. End copper pads
+        gfx.SetColor(etchMaskMode ? new RgbColor(0, 0, 0) : (isSelected ? RgbColor.SelectionCyan : RgbColor.Copper));
+        gfx.DrawCircle(a, padR, fill: true);
+        gfx.DrawCircle(b, padR, fill: true);
+
+        if (etchMaskMode || hideTopBodies) return;
+
+        // 2. Top-side leads & capacitor body
+        gfx.SetColor(new RgbColor(0.549, 0.573, 0.8, 0.55));
+        gfx.SetLineWidth(2.0);
+        gfx.DrawLine(a, b);
+
+        double dx = b.X - a.X, dy = b.Y - a.Y;
+        double len = double.Hypot(dx, dy);
+        if (len > 24)
+        {
+            double ux = dx / len, uy = dy / len;
+            double midX = (a.X + b.X) / 2.0, midY = (a.Y + b.Y) / 2.0;
+            double halfBody = Math.Min((len - 16) / 2.0, Size.Mm(4.5).ToPixels());
+
+            var bodyStart = new Point2D(midX - ux * halfBody, midY - uy * halfBody);
+            var bodyEnd = new Point2D(midX + ux * halfBody, midY + uy * halfBody);
+
+            gfx.SetColor(isSelected ? RgbColor.SelectionCyan : new RgbColor(0.549, 0.573, 0.8, 0.55));
+            gfx.SetLineWidth(Thickness.ToPixels());
+            gfx.DrawLine(bodyStart, bodyEnd);
+        }
+    }
+
+    public override void DrawDrillHoles(IGraphicsContext gfx, bool etchMaskMode = false)
+    {
+        double holeR = Size.Mm(0.85).ToPixels() / 2.0;
+        gfx.SetColor(etchMaskMode ? new RgbColor(1, 1, 1) : RgbColor.DrillHole);
+        gfx.DrawCircle(ControlPoints[0], holeR, fill: true);
+        gfx.DrawCircle(ControlPoints[1], holeR, fill: true);
+    }
+
+    public override ISingleLayerComponent Clone() => new AxialCapacitor(ControlPoints[0], ControlPoints[1], ValueLabel) {
+        Name = Name, Thickness = Thickness
+    };
+}
+
 
 public sealed class PinHeader : ISingleLayerComponent
 {
