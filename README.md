@@ -28,6 +28,9 @@ Created with the help of Google Gemini
 * **Custom Parts with Pin Labels:** Any silkscreen text labels (`GND`, `5V`, `D2`, `A0`) included in a **Save as Part** selection are saved as `<Text>` elements inside the part's `.xml` definition and rotate automatically with the part.
 * **Free Off-Grid Placement** | Hold `Shift` while clicking or dragging 
 * **Switch Grid Spacing (Imperial / Metric)** | Header **Grid** dropdown (`0.1"`, `0.05"`, `2.0 mm`, `1.0 mm`, `0.5 mm`) 
+* **Point-to-Point Auto Trace (`AutoRoute`):** Click any two pins or grid points to automatically route a single-layer trace around existing pads, IC pins, and copper tracks with live `Default Width (mm)` and `Clearance (mm)` tuning.
+* **Magnetic Pin-Snapping:** Copper traces, auto-routes, and jumpers automatically lock dead-center onto nearby imperial or off-grid metric component pins (with a live cyan target ring).
+* **Dedicated Title Bar & Unsaved-Changes Guard:** Clean two-tier top bar with an unsaved `*` indicator and a **Save / Discard / Cancel** prompt before closing or opening another board.
 
 
 ---
