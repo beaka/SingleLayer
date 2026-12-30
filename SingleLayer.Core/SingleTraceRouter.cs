@@ -1,0 +1,197 @@
+namespace SingleLayer.Core;
+
+public static class SingleTraceRouter
+{
+    public static List<Point2D> RouteTrace(
+        Project project,
+        Point2D start,
+        Point2D end,
+        double traceWidthMm = 1.2,
+        double clearanceMm = 0.5,
+        double stepPx = 10.0) // 10px = 0.05" (1.27mm) routing grid
+    {
+        var board = project.Components.OfType<BoardBaseComponent>().FirstOrDefault();
+        double boardW = board?.Width.ToPixels() ?? 1000.0;
+        double boardH = board?.Height.ToPixels() ?? 800.0;
+
+        int cols = Math.Max(10, (int)Math.Ceiling(boardW / stepPx) + 1);
+        int rows = Math.Max(10, (int)Math.Ceiling(boardH / stepPx) + 1);
+
+        int startCol = Math.Clamp((int)Math.Round(start.X / stepPx), 0, cols - 1);
+        int startRow = Math.Clamp((int)Math.Round(start.Y / stepPx), 0, rows - 1);
+        int endCol = Math.Clamp((int)Math.Round(end.X / stepPx), 0, cols - 1);
+        int endRow = Math.Clamp((int)Math.Round(end.Y / stepPx), 0, rows - 1);
+
+        var blocked = new bool[cols, rows];
+        double halfTracePx = Size.Mm(traceWidthMm).ToPixels() / 2.0;
+        double clearancePx = Size.Mm(clearanceMm).ToPixels();
+
+        void BlockCircle(Point2D center, double radiusPx)
+        {
+            double totalR = radiusPx + halfTracePx + clearancePx;
+            int minC = Math.Max(0, (int)Math.Floor((center.X - totalR) / stepPx));
+            int maxC = Math.Min(cols - 1, (int)Math.Ceiling((center.X + totalR) / stepPx));
+            int minR = Math.Max(0, (int)Math.Floor((center.Y - totalR) / stepPx));
+            int maxR = Math.Min(rows - 1, (int)Math.Ceiling((center.Y + totalR) / stepPx));
+
+            for (int c = minC; c <= maxC; c++)
+            for (int r = minR; r <= maxR; r++)
+            {
+                if (double.Hypot(c * stepPx - center.X, r * stepPx - center.Y) <= totalR)
+                    blocked[c, r] = true;
+            }
+        }
+
+        void BlockSegment(Point2D a, Point2D b, double segHalfWidthPx)
+        {
+            double totalR = segHalfWidthPx + halfTracePx + clearancePx;
+            int minC = Math.Max(0, (int)Math.Floor((Math.Min(a.X, b.X) - totalR) / stepPx));
+            int maxC = Math.Min(cols - 1, (int)Math.Ceiling((Math.Max(a.X, b.X) + totalR) / stepPx));
+            int minR = Math.Max(0, (int)Math.Floor((Math.Min(a.Y, b.Y) - totalR) / stepPx));
+            int maxR = Math.Min(rows - 1, (int)Math.Ceiling((Math.Max(a.Y, b.Y) + totalR) / stepPx));
+
+            for (int c = minC; c <= maxC; c++)
+            for (int r = minR; r <= maxR; r++)
+            {
+                if (DistanceToSegment(new Point2D(c * stepPx, r * stepPx), a, b) <= totalR)
+                    blocked[c, r] = true;
+            }
+        }
+
+        // 1. Populate obstacle map from existing copper traces, pads, and component pins
+        foreach (var comp in project.Components)
+        {
+            switch (comp)
+            {
+                case CopperTrace trace:
+                    BlockSegment(trace.ControlPoints[0], trace.ControlPoints[1], trace.Thickness.ToPixels() / 2.0);
+                    break;
+                case SolderPad pad:
+                    BlockCircle(pad.ControlPoints[0], pad.OuterDiameter.ToPixels() / 2.0);
+                    break;
+                case DipIc ic:
+                    foreach (var p in ic.GetPinPositions())
+                        BlockCircle(p, Size.Mm(1.9).ToPixels() / 2.0);
+                    break;
+                case PinHeader hdr:
+                    foreach (var p in hdr.GetPinPositions())
+                        BlockCircle(p, Size.Mm(2.0).ToPixels() / 2.0);
+                    break;
+                case CustomPartComponent custom:
+                    foreach (var (pos, pinDef) in custom.GetTransformedPins())
+                        BlockCircle(pos, Size.Mm(pinDef.PadDiameterMm).ToPixels() / 2.0);
+                    break;
+            }
+        }
+
+        // 2. Carve out small escape zones around exact start and end pins
+        void UnblockEndpoint(Point2D pt)
+        {
+            double escapeR = Size.Mm(1.6).ToPixels() + clearancePx;
+            for (int c = 0; c < cols; c++)
+            for (int r = 0; r < rows; r++)
+            {
+                if (double.Hypot(c * stepPx - pt.X, r * stepPx - pt.Y) <= escapeR)
+                    blocked[c, r] = false;
+            }
+        }
+        UnblockEndpoint(start);
+        UnblockEndpoint(end);
+        blocked[startCol, startRow] = false;
+        blocked[endCol, endRow] = false;
+
+        // 3. 8-directional A* search with turn penalty
+        var open = new PriorityQueue<(int c, int r, int dir), int>();
+        var gScore = new Dictionary<(int c, int r), int>();
+        var cameFrom = new Dictionary<(int c, int r), (int c, int r)>();
+
+        var startNode = (startCol, startRow);
+        gScore[startNode] = 0;
+        open.Enqueue((startCol, startRow, -1), Heuristic(startCol, startRow, endCol, endRow));
+
+        ReadOnlySpan<(int dc, int dr, int cost)> dirs =
+        [
+            (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10),
+            (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14)
+        ];
+
+        bool found = false;
+        while (open.Count > 0)
+        {
+            var (cc, cr, prevDir) = open.Dequeue();
+            if (cc == endCol && cr == endRow)
+            {
+                found = true;
+                break;
+            }
+
+            int currentG = gScore[(cc, cr)];
+            for (int d = 0; d < dirs.Length; d++)
+            {
+                int nc = cc + dirs[d].dc;
+                int nr = cr + dirs[d].dr;
+                if (nc < 0 || nc >= cols || nr < 0 || nr >= rows || blocked[nc, nr])
+                    continue;
+
+                // Prevent diagonal corner-cutting between two blocked adjacent cells
+                if (dirs[d].dc != 0 && dirs[d].dr != 0 && (blocked[cc + dirs[d].dc, cr] || blocked[cc, cr + dirs[d].dr]))
+                    continue;
+
+                int bendPenalty = (prevDir != -1 && prevDir != d) ? 4 : 0;
+                int tentativeG = currentG + dirs[d].cost + bendPenalty;
+
+                if (!gScore.TryGetValue((nc, nr), out int existingG) || tentativeG < existingG)
+                {
+                    gScore[(nc, nr)] = tentativeG;
+                    cameFrom[(nc, nr)] = (cc, cr);
+                    open.Enqueue((nc, nr, d), tentativeG + Heuristic(nc, nr, endCol, endRow));
+                }
+            }
+        }
+
+        if (!found) return [];
+
+        // 4. Reconstruct grid path and simplify collinear runs
+        var rawGridPts = new List<(int c, int r)>();
+        var curr = (endCol, endRow);
+        while (curr != startNode)
+        {
+            rawGridPts.Add(curr);
+            curr = cameFrom[curr];
+        }
+        rawGridPts.Add(startNode);
+        rawGridPts.Reverse();
+
+        var simplified = new List<Point2D> { start };
+        for (int i = 1; i < rawGridPts.Count - 1; i++)
+        {
+            int dc1 = rawGridPts[i].c - rawGridPts[i - 1].c;
+            int dr1 = rawGridPts[i].r - rawGridPts[i - 1].r;
+            int dc2 = rawGridPts[i + 1].c - rawGridPts[i].c;
+            int dr2 = rawGridPts[i + 1].r - rawGridPts[i].r;
+
+            if (dc1 != dc2 || dr1 != dr2)
+                simplified.Add(new Point2D(rawGridPts[i].c * stepPx, rawGridPts[i].r * stepPx));
+        }
+        simplified.Add(end);
+
+        return simplified;
+    }
+
+    private static int Heuristic(int c1, int r1, int c2, int r2)
+    {
+        int dx = Math.Abs(c1 - c2);
+        int dy = Math.Abs(r1 - r2);
+        return 10 * (dx + dy) + (14 - 20) * Math.Min(dx, dy);
+    }
+
+    private static double DistanceToSegment(Point2D p, Point2D a, Point2D b)
+    {
+        double dx = b.X - a.X;
+        double dy = b.Y - a.Y;
+        double lenSq = dx * dx + dy * dy;
+        if (lenSq == 0) return double.Hypot(p.X - a.X, p.Y - a.Y);
+        double t = Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / lenSq, 0.0, 1.0);
+        return double.Hypot(p.X - (a.X + t * dx), p.Y - (a.Y + t * dy));
+    }
+}

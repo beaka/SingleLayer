@@ -11,9 +11,10 @@ app.OnActivate += (sender, _) =>
     var win = Adw.ApplicationWindow.New((Adw.Application)sender);
     win.Title = "SingleLayer";
     win.SetDefaultSize(1200, 800);
-    
+
     bool isShiftDown = false;
-    
+    bool isSnappedToPin = false;
+
     Gtk.ToggleButton? groupLeader = null;
     Gtk.ToggleButton? selectToolBtn = null;
     var outlineButtons = new List<Gtk.ToggleButton>();
@@ -34,6 +35,11 @@ app.OnActivate += (sender, _) =>
     Project activeProject = BuiltInTemplates.All[0].CreateProject();
     var undoManager = new UndoManager();
     string activeTool = "Select";
+    double defaultTraceWidthMm = 1.2;
+    double defaultClearanceMm = 0.5;
+    double defaultPadOuterMm = 2.2;
+    double defaultPadHoleMm = 0.9;
+
     bool copperOnlyView = false;
     ISingleLayerComponent? selectedComp = null;
     int draggedControlPoint = -1;
@@ -109,7 +115,7 @@ app.OnActivate += (sender, _) =>
 
     var koRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 6);
     koRow.AddCssClass("linked");
-     foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
+    foreach (var (toolId, label) in new[] { ("SilkLine", "Line"), ("SilkRect", "Box"), ("SilkCircle", "Circle"), ("SilkText", "Text") })
     {
         var btn = Gtk.ToggleButton.NewWithLabel(label);
         btn.Hexpand = true;
@@ -131,7 +137,22 @@ app.OnActivate += (sender, _) =>
     keepOutBox.Append(koRow);
     rightSidebarContainer.Append(keepOutBox);
 
+string? currentFilePath = null;
+    bool isDirty = false;
 
+    void UpdateWindowTitle()
+    {
+        string fileLabel = string.IsNullOrEmpty(currentFilePath)
+            ? activeProject.Title
+            : Path.GetFileName(currentFilePath);
+        win.Title = isDirty ? $"SingleLayer — *{fileLabel}" : $"SingleLayer — {fileLabel}";
+    }
+
+    void MarkDirty()
+    {
+        isDirty = true;
+        UpdateWindowTitle();
+    }
 
 
     var undoBtn = Gtk.Button.NewFromIconName("edit-undo-symbolic");
@@ -171,19 +192,16 @@ app.OnActivate += (sender, _) =>
         pasteBtn.Sensitive = clipboardItems.Count > 0;
     }
 
-
-
-
     var openFromStartBtn = Gtk.Button.NewWithLabel("Open Existing Board (.slp)...");
     openFromStartBtn.OnClicked += async (btn, args) => await PerformOpenAsync();
     templateBox.Append(openFromStartBtn);
-
 
     void PerformRotateSelected()
     {
         if (selectedComp != null && selectedComp is not BoardBaseComponent)
         {
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             selectedComp.Rotate90();
             RefreshActionButtons();
             canvas.QueueDraw();
@@ -216,43 +234,102 @@ app.OnActivate += (sender, _) =>
 
         RefreshActionButtons();
 
+        if (selectedComp == null)
+        {
+                        if (activeTool is "CopperTrace" or "AutoRoute")
+            {
+                var toolHeader = Gtk.Label.New(activeTool == "AutoRoute" ? "Auto-Routed Trace" : "New Copper Trace");
+                toolHeader.Xalign = 0;
+                toolHeader.AddCssClass("title-4");
+                propsBox.Append(toolHeader);
+
+                propsBox.Append(MakeMmSpinner("Default Width (mm)", defaultTraceWidthMm, 0.2, 8.0, 0.1, val =>
+                {
+                    defaultTraceWidthMm = val;
+                    canvas.QueueDraw();
+                }));
+
+                if (activeTool == "AutoRoute")
+                {
+                    propsBox.Append(MakeMmSpinner("Clearance (mm)", defaultClearanceMm, 0.15, 5.0, 0.05, val =>
+                    {
+                        defaultClearanceMm = val;
+                        canvas.QueueDraw();
+                    }));
+                }
+                return;
+            }
+
+
+            if (activeTool == "Pad")
+            {
+                var toolHeader = Gtk.Label.New("New Solder Pad");
+                toolHeader.Xalign = 0;
+                toolHeader.AddCssClass("title-4");
+                propsBox.Append(toolHeader);
+
+                propsBox.Append(MakeMmSpinner("Default Outer (mm)", defaultPadOuterMm, 0.8, 10.0, 0.1, val =>
+                {
+                    defaultPadOuterMm = val;
+                    canvas.QueueDraw();
+                }));
+                propsBox.Append(MakeMmSpinner("Default Hole (mm)", defaultPadHoleMm, 0.3, 5.0, 0.05, val =>
+                {
+                    defaultPadHoleMm = val;
+                    canvas.QueueDraw();
+                }));
+                return;
+            }
+        }
+
         var headerLbl = Gtk.Label.New(selectedComp?.Name ?? "No Selection");
         headerLbl.Xalign = 0;
         headerLbl.AddCssClass("title-4");
         propsBox.Append(headerLbl);
 
-        if (selectedComp is CopperTrace trace)
+        if (selectedComp == null)
         {
-            double currentMm = Size.FromPixels(trace.Thickness.ToPixels(), SizeUnit.Millimeters).Value;
-            propsBox.Append(MakeMmSpinner("Trace Width (mm)", currentMm, 0.2, 10.0, 0.1, val =>
+            var hint = Gtk.Label.New("Select a part or trace to edit its properties.");
+            hint.Wrap = true;
+            hint.Xalign = 0;
+            hint.AddCssClass("dim-label");
+            propsBox.Append(hint);
+        }
+        else if (selectedComp is CopperTrace trace)
+        {
+            propsBox.Append(MakeMmSpinner("Trace Width (mm)", Size.FromPixels(trace.Thickness.ToPixels(), SizeUnit.Millimeters).Value, 0.2, 8.0, 0.1, val =>
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 trace.Thickness = Size.Mm(val);
+                defaultTraceWidthMm = val;
                 RefreshActionButtons();
                 canvas.QueueDraw();
             }));
         }
+
         else if (selectedComp is SolderPad pad)
         {
-            double outerMm = Size.FromPixels(pad.OuterDiameter.ToPixels(), SizeUnit.Millimeters).Value;
-            double holeMm = Size.FromPixels(pad.HoleDiameter.ToPixels(), SizeUnit.Millimeters).Value;
-
-            propsBox.Append(MakeMmSpinner("Pad Outer Diameter (mm)", outerMm, 1.0, 12.0, 0.1, val =>
+            propsBox.Append(MakeMmSpinner("Outer Diameter (mm)", Size.FromPixels(pad.OuterDiameter.ToPixels(), SizeUnit.Millimeters).Value, 0.8, 10.0, 0.1, val =>
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 pad.OuterDiameter = Size.Mm(val);
+                defaultPadOuterMm = val; // Persist for future pads
                 RefreshActionButtons();
                 canvas.QueueDraw();
             }));
-
-            propsBox.Append(MakeMmSpinner("Drill Hole Diameter (mm)", holeMm, 0.3, 6.0, 0.1, val =>
+            propsBox.Append(MakeMmSpinner("Drill Hole (mm)", Size.FromPixels(pad.HoleDiameter.ToPixels(), SizeUnit.Millimeters).Value, 0.3, 5.0, 0.05, val =>
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 pad.HoleDiameter = Size.Mm(val);
+                defaultPadHoleMm = val; // Persist for future pads
                 RefreshActionButtons();
                 canvas.QueueDraw();
             }));
         }
+
         else if (selectedComp is SilkText silkText)
         {
             var textLbl = Gtk.Label.New("Label Text");
@@ -267,6 +344,7 @@ app.OnActivate += (sender, _) =>
                 if (!recordedTextUndo)
                 {
                     undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
                     recordedTextUndo = true;
                     RefreshActionButtons();
                 }
@@ -280,6 +358,7 @@ app.OnActivate += (sender, _) =>
             propsBox.Append(MakeMmSpinner("Text Height (mm)", silkText.FontSizeMm, 0.8, 10.0, 0.2, val =>
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 silkText.FontSizeMm = val;
                 RefreshActionButtons();
                 canvas.QueueDraw();
@@ -292,6 +371,7 @@ app.OnActivate += (sender, _) =>
             propsBox.Append(MakeMmSpinner("Jumper Wire Gauge (mm)", wireMm, 0.3, 3.0, 0.1, val =>
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 jumper.Thickness = Size.Mm(val);
                 RefreshActionButtons();
                 canvas.QueueDraw();
@@ -313,6 +393,7 @@ app.OnActivate += (sender, _) =>
                 propsBox.Append(MakeMmSpinner("Board Width (mm)", wMm, 10, 500, 5, val =>
                 {
                     undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
                     board.MoveControlPoint(1, new Point2D(Size.Mm(val).ToPixels(), board.ControlPoints[1].Y));
                     RefreshActionButtons();
                     canvas.QueueDraw();
@@ -321,6 +402,7 @@ app.OnActivate += (sender, _) =>
                 propsBox.Append(MakeMmSpinner("Board Height (mm)", hMm, 10, 500, 5, val =>
                 {
                     undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
                     board.MoveControlPoint(1, new Point2D(board.ControlPoints[1].X, Size.Mm(val).ToPixels()));
                     RefreshActionButtons();
                     canvas.QueueDraw();
@@ -329,16 +411,19 @@ app.OnActivate += (sender, _) =>
         }
     }
 
-    string? currentFilePath = null;
+
+    
+
 
     async Task PerformSaveAsync(bool forceSaveAs = false)
     {
         if (!forceSaveAs && !string.IsNullOrEmpty(currentFilePath))
-        {
-            ProjectSerializer.SaveToFile(activeProject, currentFilePath);
-            win.Title = $"SingleLayer — {Path.GetFileName(currentFilePath)}";
-            return;
-        }
+{
+    ProjectSerializer.SaveToFile(activeProject, currentFilePath);
+    isDirty = false;
+    UpdateWindowTitle();
+    return;
+}
 
         var fileDialog = Gtk.FileDialog.New();
         fileDialog.Title = "Save PCB Project";
@@ -353,7 +438,9 @@ app.OnActivate += (sender, _) =>
                 currentFilePath = path;
                 activeProject.Title = Path.GetFileNameWithoutExtension(path);
                 ProjectSerializer.SaveToFile(activeProject, path);
+                isDirty = false; UpdateWindowTitle();
                 win.Title = $"SingleLayer — {Path.GetFileName(path)}";
+                
             }
         }
         catch (Exception ex)
@@ -378,6 +465,8 @@ app.OnActivate += (sender, _) =>
                 undoManager.Clear();
                 selectedComp = null;
                 pendingLineStart = null;
+                isDirty = false; 
+                UpdateWindowTitle();
                 RebuildPropertiesPanel();
                 stack.VisibleChildName = "workspace";
                 win.Title = $"SingleLayer — {Path.GetFileName(path)}";
@@ -389,6 +478,41 @@ app.OnActivate += (sender, _) =>
             Console.WriteLine($"Open cancelled or failed: {ex.Message}");
         }
     }
+    void PromptIfUnsaved(Action continueAction)
+    {
+        if (!isDirty)
+        {
+            continueAction();
+            return;
+        }
+
+        var dialog = Adw.AlertDialog.New(
+            "Save Changes?",
+            "Your current board has unsaved changes that will be lost.");
+
+        dialog.AddResponse("cancel", "Cancel");
+        dialog.AddResponse("discard", "Discard");
+        dialog.AddResponse("save", "Save");
+        dialog.SetResponseAppearance("discard", Adw.ResponseAppearance.Destructive);
+        dialog.SetResponseAppearance("save", Adw.ResponseAppearance.Suggested);
+
+        dialog.OnResponse += async (_, respArgs) =>
+        {
+            if (respArgs.Response == "discard")
+            {
+                isDirty = false;
+                continueAction();
+            }
+            else if (respArgs.Response == "save")
+            {
+                await PerformSaveAsync();
+                if (!isDirty) // Only continue if save actually completed (wasn't cancelled)
+                    continueAction();
+            }
+        };
+
+        dialog.Present(win);
+    }
 
 
     void PerformUndo()
@@ -398,6 +522,8 @@ app.OnActivate += (sender, _) =>
             selectedComp = null;
             pendingLineStart = null;
             RebuildPropertiesPanel();
+            isDirty = false; 
+            UpdateWindowTitle();
             canvas.QueueDraw();
         }
     }
@@ -408,6 +534,7 @@ app.OnActivate += (sender, _) =>
         if (toRemove.Count > 0)
         {
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             foreach (var item in toRemove)
                 activeProject.RemoveComponent(item.Id);
 
@@ -439,6 +566,7 @@ app.OnActivate += (sender, _) =>
         if (clipboardItems.Count == 0) return;
 
         undoManager.RecordSnapshot(activeProject);
+        MarkDirty();
         pasteCount++;
         double step = Math.Max(20.0, activeProject.GridSpacing.ToPixels());
         double offset = step * pasteCount;
@@ -477,14 +605,14 @@ app.OnActivate += (sender, _) =>
     undoBtn.OnClicked += (_, _) => PerformUndo();
     deleteBtn.OnClicked += (_, _) => PerformDeleteSelected();
 
-    // Keyboard shortcuts: Ctrl+Z (Undo), Delete/BackSpace (Delete), Escape (Cancel line)
+// Keyboard shortcuts: Ctrl+Z (Undo), Delete/BackSpace (Delete), Escape (Cancel line)
     var keyCtrl = Gtk.EventControllerKey.New();
     keyCtrl.PropagationPhase = Gtk.PropagationPhase.Capture;
     keyCtrl.OnKeyPressed += (ctrlSender, e) =>
     {
-		if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
-        isShiftDown = true;
-		
+        if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
+            isShiftDown = true;
+
         bool ctrl = (e.State & Gdk.ModifierType.ControlMask) != 0;
 
         // Only let text entries intercept keys when NOT holding Ctrl (or when typing in a text box)
@@ -532,18 +660,63 @@ app.OnActivate += (sender, _) =>
         return false;
     };
     keyCtrl.OnKeyReleased += (ctrlSender, e) =>
-{
-    if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
-        isShiftDown = false;
-};
+    {
+        if (e.Keyval == Gdk.Constants.KEY_Shift_L || e.Keyval == Gdk.Constants.KEY_Shift_R)
+            isShiftDown = false;
+    };
     win.AddController(keyCtrl);
 
 
     Point2D ScreenToBoard(double sx, double sy) =>
     new((sx - panX) / zoom, (sy - panY) / zoom);
-    
-        Point2D GetTargetPoint(Point2D rawBoardPt) =>
-    isShiftDown ? rawBoardPt : activeProject.SnapPoint(rawBoardPt);
+
+    Point2D GetTargetPoint(Point2D rawBoardPt)
+    {
+        if (isShiftDown)
+            return rawBoardPt;
+
+        const double magnetRadiusPx = 7.0; // ~0.9mm magnetic capture radius at 200 DPI
+        Point2D? closestPin = null;
+        double bestDist = magnetRadiusPx;
+
+        void CheckCandidate(Point2D pinPt)
+        {
+            double dist = double.Hypot(rawBoardPt.X - pinPt.X, rawBoardPt.Y - pinPt.Y);
+            if (dist <= bestDist)
+            {
+                bestDist = dist;
+                closestPin = pinPt;
+            }
+        }
+
+        foreach (var comp in activeProject.Components)
+        {
+            switch (comp)
+            {
+            case SolderPad pad:
+                CheckCandidate(pad.ControlPoints[0]);
+                break;
+
+            case CustomPartComponent customPart:
+                foreach (var (pos, _) in customPart.GetTransformedPins())
+                    CheckCandidate(pos);
+                break;
+
+            case DipIc dipIc:
+                foreach (var pos in dipIc.GetPinPositions())
+                    CheckCandidate(pos);
+                break;
+
+            case PinHeader header:
+                foreach (var pos in header.GetPinPositions())
+                    CheckCandidate(pos);
+                break;
+            }
+        }
+        isSnappedToPin = closestPin.HasValue;
+        return closestPin ?? activeProject.SnapPoint(rawBoardPt);
+    }
+
 
 
     canvas.SetDrawFunc((_, cr, w, h) =>
@@ -555,6 +728,8 @@ app.OnActivate += (sender, _) =>
         cr.Scale(zoom, zoom);
 
         var gfx = new CairoGraphicsAdapter(cr);
+
+        gfx.SetLineWidth(activeTool == "SilkLine" ? 2.0 : Size.Mm(defaultTraceWidthMm).ToPixels());
 
         var ordered = activeProject.GetRenderOrderedComponents().ToList();
         foreach (var comp in ordered)
@@ -614,6 +789,13 @@ app.OnActivate += (sender, _) =>
                 gfx.DrawRect(cp.X - 5, cp.Y - 5, 10, 10, fill: true);
             }
         }
+        if (isSnappedToPin && activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor")
+        {
+            gfx.SetColor(RgbColor.SelectionCyan);
+            gfx.SetLineWidth(1.5);
+            gfx.DrawCircle(cursorSnapped, 9.0, fill: false);
+        }
+
 
         if (pendingLineStart is Point2D startPt)
         {
@@ -621,19 +803,34 @@ app.OnActivate += (sender, _) =>
                 new SilkRect(startPt, cursorSnapped).Draw(gfx, isSelected: true);
             else if (activeTool == "SilkCircle")
                 new SilkCircle(startPt, cursorSnapped).Draw(gfx, isSelected: true);
+            else if (activeTool == "AutoRoute")
+            {
+                var previewPts = SingleTraceRouter.RouteTrace(activeProject, startPt, cursorSnapped, defaultTraceWidthMm, defaultClearanceMm);
+                gfx.SetColor(previewPts.Count >= 2 ? RgbColor.Copper : RgbColor.JumperRed);
+                gfx.SetLineWidth(Size.Mm(defaultTraceWidthMm).ToPixels());
+                if (previewPts.Count >= 2)
+                {
+                    for (int i = 0; i < previewPts.Count - 1; i++)
+                        gfx.DrawLine(previewPts[i], previewPts[i + 1]);
+                }
+                else
+                {
+                    gfx.DrawLine(startPt, cursorSnapped);
+                }
+            }
             else
             {
                 gfx.SetColor(activeTool == "Jumper" ? RgbColor.JumperRed : activeTool == "SilkLine" ? new RgbColor(0.95, 0.95, 0.97) : RgbColor.Copper);
-                gfx.SetLineWidth(activeTool == "SilkLine" ? 2.0 : 4.0);
+                gfx.SetLineWidth(activeTool == "SilkLine" ? 2.0 : Size.Mm(defaultTraceWidthMm).ToPixels());
                 gfx.DrawLine(startPt, cursorSnapped);
             }
         }
-
     });
 
     var motion = Gtk.EventControllerMotion.New();
     motion.OnMotion += (_, e) =>
     {
+        if (activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor") canvas.QueueDraw();
         cursorSnapped = GetTargetPoint(ScreenToBoard(e.X, e.Y));
         if (pendingLineStart != null) canvas.QueueDraw();
     };
@@ -659,14 +856,19 @@ app.OnActivate += (sender, _) =>
         if (activeTool == "Pad")
         {
             undoManager.RecordSnapshot(activeProject);
-            var pad = new SolderPad(snapped);
+            MarkDirty();
+            var pad = new SolderPad(snapped, Size.Mm(defaultPadOuterMm), Size.Mm(defaultPadHoleMm));
             activeProject.AddComponent(pad);
+            selectedSet.Clear();
+            selectedSet.Add(pad);
             selectedComp = pad;
         }
+
         else if (activeTool is "Dip8" or "Dip14" or "Dip16")
         {
             int pins = activeTool == "Dip16" ? 16 : activeTool == "Dip14" ? 14 : 8;
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             var ic = new DipIc(snapped, pins);
             activeProject.AddComponent(ic);
             selectedComp = ic;
@@ -674,6 +876,7 @@ app.OnActivate += (sender, _) =>
         else if (activeTool == "Header4")
         {
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             var hdr = new PinHeader(snapped, pinCount: 4);
             activeProject.AddComponent(hdr);
             selectedComp = hdr;
@@ -685,6 +888,7 @@ app.OnActivate += (sender, _) =>
             else
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 ISingleLayerComponent shape = activeTool switch
             {
                 "Jumper" => new Jumper(pendingLineStart.Value, snapped),
@@ -692,7 +896,8 @@ app.OnActivate += (sender, _) =>
                     "SilkLine" => new SilkLine(pendingLineStart.Value, snapped),
                     "SilkRect" => new SilkRect(pendingLineStart.Value, snapped),
                     "SilkCircle" => new SilkCircle(pendingLineStart.Value, snapped),
-                    _ => new CopperTrace(pendingLineStart.Value, snapped)
+                    _ => new CopperTrace(pendingLineStart.Value, snapped, Size.Mm(defaultTraceWidthMm))
+
                 };
                 activeProject.AddComponent(shape);
                 selectedSet.Clear();
@@ -701,6 +906,34 @@ app.OnActivate += (sender, _) =>
                 pendingLineStart = null;
             }
         }
+        else if (activeTool == "AutoRoute")
+        {
+            if (pendingLineStart == null)
+                pendingLineStart = snapped;
+            else
+            {
+                var waypoints = SingleTraceRouter.RouteTrace(activeProject, pendingLineStart.Value, snapped, defaultTraceWidthMm, defaultClearanceMm);
+if (waypoints.Count >= 2)
+                {
+                    undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
+                    selectedSet.Clear();
+                    for (int i = 0; i < waypoints.Count - 1; i++)
+                    {
+                        var seg = new CopperTrace(waypoints[i], waypoints[i + 1], Size.Mm(defaultTraceWidthMm));
+                        activeProject.AddComponent(seg);
+                        selectedSet.Add(seg);
+                    }
+                    selectedComp = selectedSet.FirstOrDefault();
+                }
+                else
+                {
+                    Console.WriteLine("AutoRoute: No clear single-layer path found (try a jumper or narrower trace).");
+                }
+                pendingLineStart = null;
+            }
+        }
+
         else if (activeTool.StartsWith("custom:"))
         {
             string partId = activeTool["custom:".Length..];
@@ -708,6 +941,7 @@ app.OnActivate += (sender, _) =>
             if (def != null)
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 var part = new CustomPartComponent(def, snapped);
                 activeProject.AddComponent(part);
                 selectedComp = part;
@@ -716,6 +950,7 @@ app.OnActivate += (sender, _) =>
         else if (activeTool == "SilkText")
         {
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             var lbl = new SilkText(snapped, "R1");
             activeProject.AddComponent(lbl);
             selectedSet.Clear();
@@ -725,6 +960,7 @@ app.OnActivate += (sender, _) =>
         else if (activeTool == "TrackCut")
         {
             undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
             var cut = new TrackCut(snapped);
             activeProject.AddComponent(cut);
             selectedSet.Clear();
@@ -830,6 +1066,7 @@ app.OnActivate += (sender, _) =>
             if (!dragRecordedUndo)
             {
                 undoManager.RecordSnapshot(activeProject);
+                MarkDirty();
                 dragRecordedUndo = true;
                 RefreshActionButtons();
             }
@@ -850,6 +1087,7 @@ app.OnActivate += (sender, _) =>
                 if (!dragRecordedUndo)
                 {
                     undoManager.RecordSnapshot(activeProject);
+                    MarkDirty();
                     dragRecordedUndo = true;
                     RefreshActionButtons();
                 }
@@ -919,14 +1157,14 @@ app.OnActivate += (sender, _) =>
         canvas.QueueDraw();
     };
     canvas.AddController(panDrag);
-    // Collapsible Right-Hand Properties Sidebar
+// Collapsible Right-Hand Properties Sidebar
     var splitView = Adw.OverlaySplitView.New();
     splitView.SidebarPosition = Gtk.PackType.End;
     splitView.Content = canvas;
     splitView.Sidebar = propsBox;
     splitView.Collapsed = false; // Start open
 
-    // Point splitView.Sidebar to rightSidebarContainer instead of propsBox:
+// Point splitView.Sidebar to rightSidebarContainer instead of propsBox:
     splitView.Sidebar = rightSidebarContainer;
 
     var toggleSidebarBtn = Gtk.ToggleButton.NewWithLabel("Properties");
@@ -938,8 +1176,8 @@ app.OnActivate += (sender, _) =>
         splitView.ShowSidebar = btn.Active;
     };
 
-    // Tool selector bar
-    // --- Left-Hand Categorized Component Palette ---
+// Tool selector bar
+// --- Left-Hand Categorized Component Palette ---
     var paletteBox = Gtk.Box.New(Gtk.Orientation.Vertical, 4);
     paletteBox.MarginTop = 6;
     paletteBox.MarginBottom = 6;
@@ -954,9 +1192,11 @@ app.OnActivate += (sender, _) =>
              ("Select", "Select"),
              ("Pad", "Pad"),
              ("CopperTrace", "Trace"),
+             ("AutoRoute", "Auto Trace"),
              ("Jumper", "Jumper"),
              ("TrackCut", "Track Cut")
          ]),
+
         ("ICs", [
              ("Dip8", "DIP-8"),
              ("Dip14", "DIP-14"),
@@ -967,15 +1207,15 @@ app.OnActivate += (sender, _) =>
              ("Header4", "Header-4")
          ])
     };
-    
-    
+
+
 
     void RebuildLeftPalette()
     {
         groupLeader = null; // Assign outer variable (do NOT re-declare with 'Gtk.ToggleButton?')
         while (paletteBox.GetFirstChild() is Gtk.Widget child)
             paletteBox.Remove(child);
-        
+
         foreach (var (categoryName, items) in categories)
         {
             var catBox = Gtk.Box.New(Gtk.Orientation.Vertical, 4);
@@ -1027,7 +1267,7 @@ app.OnActivate += (sender, _) =>
                     }
                 };
                 if (toolId == "Select")
-        selectToolBtn = btn;
+                    selectToolBtn = btn;
                 catBox.Append(btn);
             }
 
@@ -1108,7 +1348,7 @@ app.OnActivate += (sender, _) =>
     leftPaletteScroll.Child = paletteBox;
 
     var newBtn = Gtk.Button.NewWithLabel("Templates");
-    newBtn.OnClicked += (_, _) => stack.VisibleChildName = "templates";
+    newBtn.OnClicked += (_, _) => PromptIfUnsaved(() => stack.VisibleChildName = "templates");
     var exportBtn = Gtk.Button.NewWithLabel("Export 1:1 PDF");
     exportBtn.OnClicked += (btn, args) =>
     {
@@ -1193,25 +1433,40 @@ app.OnActivate += (sender, _) =>
         }
     };
     
+    win.OnCloseRequest += (_, _) =>
+{
+    if (!isDirty)
+        return false; // Allow window to close immediately
 
+    PromptIfUnsaved(() =>
+    {
+        isDirty = false;
+        win.Close();
+    });
+    return true; // Pause close until user chooses Save / Discard / Cancel
+};
 
 
     var openBtn = Gtk.Button.NewWithLabel("Open");
     openBtn.TooltipText = "Open Project (Ctrl+O)";
-    openBtn.OnClicked += async (btn, args) => await PerformOpenAsync();
+    openBtn.OnClicked += (_, _) => PromptIfUnsaved(async () => await PerformOpenAsync());
 
     var saveBtn = Gtk.Button.NewWithLabel("Save");
     saveBtn.TooltipText = "Save Project (Ctrl+S)";
     saveBtn.OnClicked += async (btn, args) => await PerformSaveAsync();
 
-
-
     var mainBody = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
     mainBody.Append(leftPaletteScroll);
     mainBody.Append(Gtk.Separator.New(Gtk.Orientation.Vertical));
     mainBody.Append(splitView);
+    var titleBar = Adw.HeaderBar.New();
+
     var header = Adw.HeaderBar.New();
+    header.ShowEndTitleButtons = false;   // Keep close/maximize buttons on titleBar only
+    header.TitleWidget = Gtk.Box.New(Gtk.Orientation.Horizontal, 0); // Hide squeezed center title
+
     var workspaceView = Adw.ToolbarView.New();
+    workspaceView.AddTopBar(titleBar);
     workspaceView.AddTopBar(header);
     workspaceView.Content = mainBody;
 
