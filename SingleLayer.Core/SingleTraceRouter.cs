@@ -66,12 +66,33 @@ public static class SingleTraceRouter
                 case CopperTrace trace:
                     BlockSegment(trace.ControlPoints[0], trace.ControlPoints[1], trace.Thickness.ToPixels() / 2.0);
                     break;
-                case SolderPad pad:
-                    BlockCircle(pad.ControlPoints[0], pad.OuterDiameter.ToPixels() / 2.0);
+                                case SolderPad pad:
+                    if (pad.Shape == PadShape.Stadium)
+                    {
+                        double wPx = pad.OuterDiameter.ToPixels();
+                        double halfSpan = (wPx * 1.65 - wPx) / 2.0;
+                        var c = pad.ControlPoints[0];
+                        bool horiz = (pad.RotationQuarterTurns % 2) == 0;
+                        var a = horiz ? new Point2D(c.X - halfSpan, c.Y) : new Point2D(c.X, c.Y - halfSpan);
+                        var b = horiz ? new Point2D(c.X + halfSpan, c.Y) : new Point2D(c.X, c.Y + halfSpan);
+                        BlockSegment(a, b, wPx / 2.0);
+                    }
+                    else
+                    {
+                        BlockCircle(pad.ControlPoints[0], pad.OuterDiameter.ToPixels() / 2.0);
+                    }
                     break;
+
                 case DipIc ic:
+                    double dipW = Size.Mm(1.35).ToPixels();
+                    double dipHalfSpan = (Size.Mm(2.40).ToPixels() - dipW) / 2.0;
+                    bool dipHoriz = (ic.RotationQuarterTurns % 2) == 0;
                     foreach (var p in ic.GetPinPositions())
-                        BlockCircle(p, Size.Mm(1.9).ToPixels() / 2.0);
+                    {
+                        var a = dipHoriz ? new Point2D(p.X - dipHalfSpan, p.Y) : new Point2D(p.X, p.Y - dipHalfSpan);
+                        var b = dipHoriz ? new Point2D(p.X + dipHalfSpan, p.Y) : new Point2D(p.X, p.Y + dipHalfSpan);
+                        BlockSegment(a, b, dipW / 2.0);
+                    }
                     break;
                 case PinHeader hdr:
                     foreach (var p in hdr.GetPinPositions())

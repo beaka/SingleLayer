@@ -26,11 +26,13 @@ public static class ProjectSerializer
                                                  new XAttribute("Unit", b.Width.Unit.ToString()),
                                                  WritePoints(b.ControlPoints)),
 
-                SolderPad p => new XElement("SolderPad",
-                                            new XAttribute("Name", p.Name),
-                                            new XAttribute("OuterMm", Size.FromPixels(p.OuterDiameter.ToPixels(), SizeUnit.Millimeters).Value.ToString(CultureInfo.InvariantCulture)),
-                                            new XAttribute("HoleMm", Size.FromPixels(p.HoleDiameter.ToPixels(), SizeUnit.Millimeters).Value.ToString(CultureInfo.InvariantCulture)),
-                                            WritePoints(p.ControlPoints)),
+                SolderPad pad => new XElement("SolderPad",
+    new XAttribute("Name", pad.Name),
+    new XAttribute("OuterMm", Size.FromPixels(pad.OuterDiameter.ToPixels(), SizeUnit.Millimeters).Value.ToString("0.###", CultureInfo.InvariantCulture)),
+    new XAttribute("HoleMm", Size.FromPixels(pad.HoleDiameter.ToPixels(), SizeUnit.Millimeters).Value.ToString("0.###", CultureInfo.InvariantCulture)),
+    new XAttribute("Shape", pad.Shape.ToString()),
+    new XAttribute("Rotation", pad.RotationQuarterTurns),
+    WritePoints(pad.ControlPoints)),
 
                 CopperTrace t => new XElement("CopperTrace",
                                               new XAttribute("Name", t.Name),
@@ -143,9 +145,14 @@ public static class ProjectSerializer
         {
             "Board" => CreateBoard(el, name, pts),
                 "SolderPad" => new SolderPad(
-                    pts[0],
-                    Size.Mm(ParseDouble(el, "OuterMm", 2.2)),
-                    Size.Mm(ParseDouble(el, "HoleMm", 0.9))) { Name = name },
+    pts[0],
+    Size.Mm(ParseDouble(el, "OuterMm", 2.2)),
+    Size.Mm(ParseDouble(el, "HoleMm", 0.9)),
+    Enum.TryParse<PadShape>((string?)el.Attribute("Shape"), out var shape) ? shape : PadShape.Round)
+{
+    Name = name,
+    RotationQuarterTurns = int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)
+},
 
                 "CopperTrace" => new CopperTrace(
                     pts[0], pts[1],
@@ -159,8 +166,7 @@ public static class ProjectSerializer
 
                 "DipIc" => new DipIc(
                     pts[0],
-                    int.Parse((string?)el.Attribute("PinCount") ?? "8", CultureInfo.InvariantCulture),
-                    name)
+                    int.Parse((string?)el.Attribute("PinCount") ?? "8", CultureInfo.InvariantCulture), name)
                 {
                     RotationQuarterTurns = int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)
                 },

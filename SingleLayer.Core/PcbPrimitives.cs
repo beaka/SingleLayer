@@ -82,38 +82,77 @@ public sealed class BoardBaseComponent(string name, Size width, Size height, Boa
     public ISingleLayerComponent Clone() => new BoardBaseComponent(Name, Width, Height, Material);
 }
 
-public sealed class SolderPad(Point2D center, Size? outerDiameter = null, Size? holeDiameter = null) : ISingleLayerComponent
+public enum PadShape
+{
+    Round,
+    Stadium
+}
+
+public sealed class SolderPad(
+    Point2D center,
+    Size? outerDiameter = null,
+    Size? holeDiameter = null,
+    PadShape shape = PadShape.Round) : ISingleLayerComponent
 {
     public Guid Id { get; } = Guid.NewGuid();
-    public string Name { get; set; } = "Pad";
+    public string Name { get; set; } = "Solder Pad";
     public ComponentLayer Layer => ComponentLayer.Pad;
     public Size OuterDiameter { get; set; } = outerDiameter ?? Size.Mm(2.2);
     public Size HoleDiameter { get; set; } = holeDiameter ?? Size.Mm(0.9);
+    public PadShape Shape { get; set; } = shape;
+    public int RotationQuarterTurns { get; set; } = 0;
 
-    private Point2D[] _points = [center];
+    private readonly Point2D[] _points = [center];
     public IReadOnlyList<Point2D> ControlPoints => _points;
+
     public void MoveControlPoint(int index, Point2D newPosition) => _points[0] = newPosition;
-    //bool hideTopBodies = false;
+    public void Rotate90() => RotationQuarterTurns = (RotationQuarterTurns + 1) % 4;
+
+    public static void DrawStadium(IGraphicsContext gfx, Point2D center, double widthPx, double lengthPx, bool horizontalLongAxis)
+    {
+        double halfSpan = Math.Max(0, (lengthPx - widthPx) / 2.0);
+        gfx.SetLineWidth(widthPx);
+        if (horizontalLongAxis)
+            gfx.DrawLine(new Point2D(center.X - halfSpan, center.Y), new Point2D(center.X + halfSpan, center.Y));
+        else
+            gfx.DrawLine(new Point2D(center.X, center.Y - halfSpan), new Point2D(center.X, center.Y + halfSpan));
+    }
 
     public void Draw(IGraphicsContext gfx, bool isSelected, bool etchMaskMode = false, bool hideTopBodies = false)
     {
-        double outerR = OuterDiameter.ToPixels() / 2.0;
         gfx.SetColor(etchMaskMode ? new RgbColor(0, 0, 0) : (isSelected ? RgbColor.SelectionCyan : RgbColor.Copper));
-        gfx.DrawCircle(_points[0], outerR, fill: true);
+        double wPx = OuterDiameter.ToPixels();
+
+        if (Shape == PadShape.Stadium)
+        {
+            bool horizontal = (RotationQuarterTurns % 2) == 0;
+            DrawStadium(gfx, _points[0], wPx, wPx * 1.65, horizontal);
+        }
+        else
+        {
+            gfx.DrawCircle(_points[0], wPx / 2.0, fill: true);
+        }
     }
 
     public void DrawDrillHoles(IGraphicsContext gfx, bool etchMaskMode = false)
     {
-        double holeR = HoleDiameter.ToPixels() / 2.0;
         gfx.SetColor(etchMaskMode ? new RgbColor(1, 1, 1) : RgbColor.DrillHole);
-        gfx.DrawCircle(_points[0], holeR, fill: true);
+        gfx.DrawCircle(_points[0], HoleDiameter.ToPixels() / 2.0, fill: true);
     }
 
-    public bool HitTest(Point2D point, double tolerancePixels = 10.0) =>
-        double.Hypot(point.X - _points[0].X, point.Y - _points[0].Y) <= (OuterDiameter.ToPixels() / 2.0) + tolerancePixels;
+    public bool HitTest(Point2D point, double tolerancePixels = 4.0)
+    {
+        double radius = (OuterDiameter.ToPixels() / 2.0) + tolerancePixels;
+        return double.Hypot(point.X - _points[0].X, point.Y - _points[0].Y) <= radius;
+    }
 
-    public ISingleLayerComponent Clone() => new SolderPad(_points[0], OuterDiameter, HoleDiameter) { Name = Name };
+    public ISingleLayerComponent Clone() => new SolderPad(_points[0], OuterDiameter, HoleDiameter, Shape)
+    {
+        Name = Name,
+        RotationQuarterTurns = RotationQuarterTurns
+    };
 }
+
 
 public sealed class SilkText(Point2D position, string text = "R1", double fontSizeMm = 1.8) : ISingleLayerComponent
 {

@@ -13,7 +13,7 @@ public sealed class DipIc : ISingleLayerComponent
         get;
     }
     public ComponentLayer Layer => ComponentLayer.Component;
-    
+
     public int RotationQuarterTurns {
         get;
         set;
@@ -39,7 +39,7 @@ public sealed class DipIc : ISingleLayerComponent
 
     public void MoveControlPoint(int index, Point2D newPosition) => _points[0] = newPosition;
 
-     public IReadOnlyList<Point2D> GetPinPositions()
+    public IReadOnlyList<Point2D> GetPinPositions()
     {
         double pitch = Size.Inches(0.1).ToPixels();     // 20px (2.54mm)
         double rowSpacing = Size.Inches(0.3).ToPixels(); // 60px (7.62mm)
@@ -65,7 +65,7 @@ public sealed class DipIc : ISingleLayerComponent
     }
 
 
-        public void Draw(IGraphicsContext gfx, bool isSelected, bool etchMaskMode = false, bool hideTopBodies = false)
+    public void Draw(IGraphicsContext gfx, bool isSelected, bool etchMaskMode = false, bool hideTopBodies = false)
     {
         double pitch = Size.Inches(0.1).ToPixels();
         double rowSpacing = Size.Inches(0.3).ToPixels();
@@ -73,34 +73,37 @@ public sealed class DipIc : ISingleLayerComponent
         var origin = _points[0];
         double padR = Size.Mm(1.9).ToPixels() / 2.0;
 
+        // 1. Draw copper stadium pads (oriented perpendicular to the pin row)
+        gfx.SetColor(etchMaskMode ? new RgbColor(0, 0, 0) : (isSelected ? RgbColor.SelectionCyan : RgbColor.Copper));
+        double padWidthPx = Size.Mm(1.35).ToPixels();
+        double padLengthPx = Size.Mm(2.40).ToPixels();
+        bool horizontalPads = (RotationQuarterTurns % 2) == 0;
+
         foreach (var pin in GetPinPositions())
-        {
-            gfx.SetColor(etchMaskMode ? new RgbColor(0, 0, 0) : (isSelected ? RgbColor.SelectionCyan : RgbColor.Copper));
-            gfx.DrawCircle(pin, padR, fill: true);
-        }
+            SolderPad.DrawStadium(gfx, pin, padWidthPx, padLengthPx, horizontalPads);
 
         if (etchMaskMode || hideTopBodies) return;
-        {
-            var c1 = GeometryHelper.RotatePoint90(new Point2D(origin.X + 8, origin.Y - pitch * 0.4), origin, RotationQuarterTurns);
-            var c2 = GeometryHelper.RotatePoint90(new Point2D(origin.X + rowSpacing - 8, origin.Y + (pinsPerSide - 1) * pitch + pitch * 0.4), origin, RotationQuarterTurns);
 
-            double bodyX = Math.Min(c1.X, c2.X);
-            double bodyY = Math.Min(c1.Y, c2.Y);
-            double bodyW = Math.Abs(c2.X - c1.X);
-            double bodyH = Math.Abs(c2.Y - c1.Y);
+        var c1 = GeometryHelper.RotatePoint90(new Point2D(origin.X + 8, origin.Y - pitch * 0.4), origin, RotationQuarterTurns);
+        var c2 = GeometryHelper.RotatePoint90(new Point2D(origin.X + rowSpacing - 8, origin.Y + (pinsPerSide - 1) * pitch + pitch * 0.4), origin, RotationQuarterTurns);
 
-            gfx.SetColor(new RgbColor(0.16, 0.16, 0.18, 0.45));
-            gfx.DrawRect(bodyX, bodyY, bodyW, bodyH, fill: true);
+        double bodyX = Math.Min(c1.X, c2.X);
+        double bodyY = Math.Min(c1.Y, c2.Y);
+        double bodyW = Math.Abs(c2.X - c1.X);
+        double bodyH = Math.Abs(c2.Y - c1.Y);
 
-            gfx.SetColor(isSelected ? RgbColor.SelectionCyan : new RgbColor(0.75, 0.75, 0.78));
-            gfx.SetLineWidth(1.5);
-            gfx.DrawRect(bodyX, bodyY, bodyW, bodyH, fill: false);
+        gfx.SetColor(new RgbColor(0.16, 0.16, 0.18, 0.45));
+        gfx.DrawRect(bodyX, bodyY, bodyW, bodyH, fill: true);
 
-            var dotPos = GeometryHelper.RotatePoint90(new Point2D(origin.X + 16, origin.Y - pitch * 0.4 + 8), origin, RotationQuarterTurns);
-            gfx.SetColor(new RgbColor(0.85, 0.85, 0.88));
-            gfx.DrawCircle(dotPos, 3.0, fill: true);
-        }
+        gfx.SetColor(isSelected ? RgbColor.SelectionCyan : new RgbColor(0.75, 0.75, 0.78));
+        gfx.SetLineWidth(1.5);
+        gfx.DrawRect(bodyX, bodyY, bodyW, bodyH, fill: false);
+
+        var dotPos = GeometryHelper.RotatePoint90(new Point2D(origin.X + 16, origin.Y - pitch * 0.4 + 8), origin, RotationQuarterTurns);
+        gfx.SetColor(new RgbColor(0.85, 0.85, 0.88));
+        gfx.DrawCircle(dotPos, 3.0, fill: true);
     }
+
 
     public bool HitTest(Point2D point, double tolerancePixels = 10.0)
     {
@@ -134,8 +137,8 @@ public static class GeometryHelper
         double x = pt.X - origin.X;
         double y = pt.Y - origin.Y;
         return turns switch
-        {
-            1 => new Point2D(origin.X - y, origin.Y + x), // 90° CW
+    {
+        1 => new Point2D(origin.X - y, origin.Y + x), // 90° CW
             2 => new Point2D(origin.X - x, origin.Y - y), // 180°
             3 => new Point2D(origin.X + y, origin.Y - x), // 270° CW
             _ => pt
@@ -267,11 +270,24 @@ public sealed class AxialCapacitor(Point2D lead1, Point2D lead2, string valueLab
 
 public sealed class PinHeader : ISingleLayerComponent
 {
-    public Guid Id { get; } = Guid.NewGuid();
-    public string Name { get; set; }
-    public int PinCount { get; }
-    public bool Horizontal { get; set; }
-    public int RotationQuarterTurns { get; set; } = 0;
+    public Guid Id {
+        get;
+    } = Guid.NewGuid();
+    public string Name {
+        get;
+        set;
+    }
+    public int PinCount {
+        get;
+    }
+    public bool Horizontal {
+        get;
+        set;
+    }
+    public int RotationQuarterTurns {
+        get;
+        set;
+    } = 0;
     public ComponentLayer Layer => ComponentLayer.Component;
 
     private Point2D[] _points;
@@ -298,8 +314,8 @@ public sealed class PinHeader : ISingleLayerComponent
         for (int i = 0; i < PinCount; i++)
         {
             var rawPin = Horizontal
-                ? new Point2D(origin.X + i * pitch, origin.Y)
-                : new Point2D(origin.X, origin.Y + i * pitch);
+                         ? new Point2D(origin.X + i * pitch, origin.Y)
+                         : new Point2D(origin.X, origin.Y + i * pitch);
             pins.Add(GeometryHelper.RotatePoint90(rawPin, origin, RotationQuarterTurns));
         }
 
@@ -346,7 +362,7 @@ public sealed class PinHeader : ISingleLayerComponent
     }
 
     public bool HitTest(Point2D point, double tolerancePixels = 10.0) =>
-        GetPinPositions().Any(p => double.Hypot(point.X - p.X, point.Y - p.Y) <= 12.0 + tolerancePixels);
+    GetPinPositions().Any(p => double.Hypot(point.X - p.X, point.Y - p.Y) <= 12.0 + tolerancePixels);
 
     public ISingleLayerComponent Clone() => new PinHeader(_points[0], PinCount, Horizontal)
     {
