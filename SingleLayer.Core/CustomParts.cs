@@ -7,8 +7,9 @@ public sealed record PartPinDef(
     double OffsetX,
     double OffsetY,
     double PadDiameterMm = 1.9,
+    double? PadHeightMm = null,
     double HoleDiameterMm = 0.8,
-    PadShape Shape = PadShape.Round,
+    PadShape Shape = PadShape.Round,    
     int RotationQuarterTurns = 0);
 
 
@@ -71,6 +72,7 @@ public sealed class PartDefinition
                              OffsetX: ParseDouble(el, "X", 0),
                              OffsetY: ParseDouble(el, "Y", 0),
                              PadDiameterMm: ParseDouble(el, "PadMm", 1.9),
+                             PadHeightMm: el.Attribute("HeightMm") != null ? ParseDouble(el, "HeightMm", 1.5) : null,
                              HoleDiameterMm: ParseDouble(el, "HoleMm", 0.8),
                              Shape: Enum.TryParse<PadShape>((string?)el.Attribute("Shape"), out var pinShape) ? pinShape : PadShape.Round,
                              RotationQuarterTurns: int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)));
@@ -202,7 +204,14 @@ public sealed class CustomPartComponent(PartDefinition definition, Point2D ancho
         foreach (var (pos, pin) in GetTransformedPins())
         {
             double wPx = Size.Mm(pin.PadDiameterMm).ToPixels();
-            if (pin.Shape == PadShape.Stadium)
+            if (pin.Shape == PadShape.Rect)
+            {
+                double hPx = Size.Mm(pin.PadHeightMm ?? pin.PadDiameterMm).ToPixels();
+                if ((pin.RotationQuarterTurns + RotationQuarterTurns) % 2 != 0)
+                    (wPx, hPx) = (hPx, wPx);
+                gfx.DrawRect(pos.X - wPx / 2.0, pos.Y - hPx / 2.0, wPx, hPx, fill: true);
+            }
+            else if (pin.Shape == PadShape.Stadium)
             {
                 bool horizontal = ((pin.RotationQuarterTurns + RotationQuarterTurns) % 2) == 0;
                 SolderPad.DrawStadium(gfx, pos, wPx, wPx * 1.65, horizontal);
@@ -258,7 +267,10 @@ public sealed class CustomPartComponent(PartDefinition definition, Point2D ancho
     {
         gfx.SetColor(etchMaskMode ? new RgbColor(1, 1, 1) : RgbColor.DrillHole);
         foreach (var (pos, pinDef) in GetTransformedPins())
-            gfx.DrawCircle(pos, Size.Mm(pinDef.HoleDiameterMm).ToPixels() / 2.0, fill: true);
+        {
+            if (pinDef.HoleDiameterMm > 0)
+                gfx.DrawCircle(pos, Size.Mm(pinDef.HoleDiameterMm).ToPixels() / 2.0, fill: true);
+        }
     }
 
     public bool HitTest(Point2D point, double tolerancePixels = 10.0) =>

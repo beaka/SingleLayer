@@ -82,11 +82,7 @@ public sealed class BoardBaseComponent(string name, Size width, Size height, Boa
     public ISingleLayerComponent Clone() => new BoardBaseComponent(Name, Width, Height, Material);
 }
 
-public enum PadShape
-{
-    Round,
-    Stadium
-}
+public enum PadShape { Round, Stadium, Rect }
 
 public sealed class SolderPad(
     Point2D center,

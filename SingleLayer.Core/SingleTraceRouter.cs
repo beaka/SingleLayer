@@ -82,6 +82,19 @@ public static class SingleTraceRouter
                         BlockCircle(pad.ControlPoints[0], pad.OuterDiameter.ToPixels() / 2.0);
                     }
                     break;
+                    
+                    case SmdPad smdPad:
+    double sw = smdPad.PadWidth.ToPixels();
+    double sh = smdPad.PadHeight.ToPixels();
+    if (smdPad.RotationQuarterTurns % 2 != 0) (sw, sh) = (sh, sw);
+    BlockCircle(smdPad.ControlPoints[0], Math.Max(sw, sh) / 2.0);
+    break;
+
+case SmdFootprint smdPart:
+    foreach (var (center, wPx, hPx) in smdPart.GetTransformedPads())
+        BlockCircle(center, Math.Max(wPx, hPx) / 2.0);
+    break;
+
 
                 case DipIc ic:
                     double dipW = Size.Mm(1.35).ToPixels();

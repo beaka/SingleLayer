@@ -793,6 +793,14 @@ app.OnActivate += (sender, _) =>
                 foreach (var pos in header.GetPinPositions())
                     CheckCandidate(pos);
                 break;
+            case SmdPad smdPad:
+    CheckCandidate(smdPad.ControlPoints[0]);
+    break;
+
+case SmdFootprint smdPart:
+    foreach (var (center, _, _) in smdPart.GetTransformedPads())
+        CheckCandidate(center);
+    break;
             }
         }
         isSnappedToPin = closestPin.HasValue;
@@ -953,6 +961,27 @@ app.OnActivate += (sender, _) =>
             activeProject.AddComponent(ic);
             selectedComp = ic;
         }
+        else if (activeTool == "SmdPad")
+{
+    undoManager.RecordSnapshot(activeProject);
+    MarkDirty();
+    var smd = new SmdPad(snapped);
+    activeProject.AddComponent(smd);
+    selectedSet.Clear();
+    selectedSet.Add(smd);
+    selectedComp = smd;
+}
+else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
+{
+    undoManager.RecordSnapshot(activeProject);
+    MarkDirty();
+    var smdPart = new SmdFootprint(snapped, activeTool);
+    activeProject.AddComponent(smdPart);
+    selectedSet.Clear();
+    selectedSet.Add(smdPart);
+    selectedComp = smdPart;
+}
+
         else if (activeTool == "Header4")
         {
             undoManager.RecordSnapshot(activeProject);
@@ -1279,6 +1308,13 @@ app.OnActivate += (sender, _) =>
              ("Dip14", "DIP-14"),
              ("Dip16", "DIP-16")
          ]),
+         ("SMT (Bottom)", [
+    ("SmdPad", "SMD Pad"),
+    ("SMD-0805", "0805 R/C"),
+    ("SMD-1206", "1206 R/C"),
+    ("SOT-23", "SOT-23"),
+    ("SOIC-8", "SOIC-8")
+]),
         ("Parts", [
              ("Resistor", "Resistor"),
              ("Capacitor", "Capacitor"),
@@ -1439,6 +1475,7 @@ app.OnActivate += (sender, _) =>
 
     var newBtn = Gtk.Button.NewWithLabel("Templates");
     newBtn.OnClicked += (_, _) => PromptIfUnsaved(() => stack.VisibleChildName = "templates");
+    
     var exportBtn = Gtk.Button.NewWithLabel("Export 1:1 PDF");
     exportBtn.OnClicked += (btn, args) =>
     {
@@ -1489,6 +1526,94 @@ app.OnActivate += (sender, _) =>
 
         dialog.Present(win);
     };
+    
+    var exportGCodeBtn = Gtk.Button.NewWithLabel("Export G-Code");
+    exportGCodeBtn.TooltipText = "Export CNC Isolation Milling & Drill G-Code (.nc)";
+    exportGCodeBtn.OnClicked += (_, _) =>
+    {
+        var dialog = Adw.AlertDialog.New(
+            "Export CNC Isolation G-Code",
+            "Generates GRBL / LinuxCNC metric (G21) isolation contours around all copper traces and pads.");
+
+        var optsBox = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
+
+        var toolSpin = Gtk.SpinButton.NewWithRange(0.05, 2.0, 0.05);
+        toolSpin.Digits = 2;
+        toolSpin.Value = 0.20;
+        var toolRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 8);
+        toolRow.Append(Gtk.Label.New("V-Bit Tip Diameter (mm):"));
+        toolRow.Append(toolSpin);
+
+        var depthSpin = Gtk.SpinButton.NewWithRange(-1.0, -0.01, 0.01);
+        depthSpin.Digits = 2;
+        depthSpin.Value = -0.08;
+        var depthRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 8);
+        depthRow.Append(Gtk.Label.New("Cut Depth Z (mm):"));
+        depthRow.Append(depthSpin);
+
+        var feedSpin = Gtk.SpinButton.NewWithRange(50, 2000, 25);
+        feedSpin.Digits = 0;
+        feedSpin.Value = 300;
+        var feedRow = Gtk.Box.New(Gtk.Orientation.Horizontal, 8);
+        feedRow.Append(Gtk.Label.New("XY Feed Rate (mm/min):"));
+        feedRow.Append(feedSpin);
+
+        var mirrorCheck = Gtk.CheckButton.NewWithLabel("Mirror Horizontally (Bottom Copper Facing Up)");
+        mirrorCheck.Active = true;
+
+        var drillCheck = Gtk.CheckButton.NewWithLabel("Also Save Matching CNC Drill File (_drill.nc)");
+        drillCheck.Active = true;
+
+        optsBox.Append(toolRow);
+        optsBox.Append(depthRow);
+        optsBox.Append(feedRow);
+        optsBox.Append(mirrorCheck);
+        optsBox.Append(drillCheck);
+        dialog.ExtraChild = optsBox;
+
+        dialog.AddResponse("cancel", "Cancel");
+        dialog.AddResponse("save", "Save G-Code...");
+        dialog.SetResponseAppearance("save", Adw.ResponseAppearance.Suggested);
+
+        dialog.OnResponse += async (_, respArgs) =>
+        {
+            if (respArgs.Response != "save") return;
+
+            var fileDialog = Gtk.FileDialog.New();
+            fileDialog.Title = "Save Isolation Milling G-Code";
+            fileDialog.InitialName = $"{activeProject.Title.Replace(' ', '_')}_etch.nc";
+
+            try
+            {
+                var file = await fileDialog.SaveAsync(win);
+                string? path = file?.GetPath();
+                if (!string.IsNullOrEmpty(path))
+                {
+                    string? drillPath = drillCheck.Active
+                        ? Path.Combine(
+                            Path.GetDirectoryName(path) ?? "",
+                            $"{Path.GetFileNameWithoutExtension(path)}_drill.nc")
+                        : null;
+
+                    var gOpts = new GCodeExportOptions(
+                        ToolDiameterMm: toolSpin.Value,
+                        CutDepthMm: depthSpin.Value,
+                        FeedRateMmMin: feedSpin.Value,
+                        MirrorHorizontal: mirrorCheck.Active
+                    );
+                    GCodeExporter.ExportIsolationGCode(activeProject, path, gOpts, drillPath);
+                    Console.WriteLine($"Exported G-Code to {path}" + (drillPath != null ? $" and {drillPath}" : ""));
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"G-Code export cancelled or failed: {ex.Message}");
+            }
+        };
+
+        dialog.Present(win);
+    };
+
 
 
     var copperViewBtn = Gtk.ToggleButton.NewWithLabel("Copper View");

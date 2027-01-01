@@ -49,6 +49,20 @@ public static class ProjectSerializer
                                          new XAttribute("PinCount", ic.PinCount),
                                          new XAttribute("Rotation", ic.RotationQuarterTurns),
                                          WritePoints(ic.ControlPoints)),
+                                         
+SmdPad smdPad => new XElement("SmdPad",
+    new XAttribute("Name", smdPad.Name),
+    new XAttribute("WidthMm", Size.FromPixels(smdPad.PadWidth.ToPixels(), SizeUnit.Millimeters).Value.ToString("0.###", CultureInfo.InvariantCulture)),
+    new XAttribute("HeightMm", Size.FromPixels(smdPad.PadHeight.ToPixels(), SizeUnit.Millimeters).Value.ToString("0.###", CultureInfo.InvariantCulture)),
+    new XAttribute("Rotation", smdPad.RotationQuarterTurns),
+    WritePoints(smdPad.ControlPoints)),
+
+SmdFootprint smdPart => new XElement("SmdFootprint",
+    new XAttribute("Name", smdPart.Name),
+    new XAttribute("Package", smdPart.PackageType),
+    new XAttribute("Rotation", smdPart.RotationQuarterTurns),
+    WritePoints(smdPart.ControlPoints)),
+
 
                 AxialResistor r => new XElement("AxialResistor",
                                                 new XAttribute("Name", r.Name),
@@ -170,6 +184,24 @@ public static class ProjectSerializer
                 {
                     RotationQuarterTurns = int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)
                 },
+                
+                "SmdPad" => new SmdPad(
+    pts[0],
+    Size.Mm(ParseDouble(el, "WidthMm", 1.4)),
+    Size.Mm(ParseDouble(el, "HeightMm", 1.5)))
+{
+    Name = name,
+    RotationQuarterTurns = int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)
+},
+
+"SmdFootprint" => new SmdFootprint(
+    pts[0],
+    (string?)el.Attribute("Package") ?? "SMD-0805")
+{
+    Name = name,
+    RotationQuarterTurns = int.Parse((string?)el.Attribute("Rotation") ?? "0", CultureInfo.InvariantCulture)
+},
+
 
                 "AxialResistor" => new AxialResistor(
                     pts[0], pts[1],

@@ -51,6 +51,25 @@ public static class PartCreator
                 foreach (var p in ic.GetPinPositions())
                     pins.Add(new PartPinDef(p.X - originX, p.Y - originY, 1.9, 0.85));
                 break;
+                
+                case SmdPad smdPad:
+    var sp = smdPad.ControlPoints[0];
+    bool swapped = (smdPad.RotationQuarterTurns % 2) != 0;
+    double wMm = Size.FromPixels(smdPad.PadWidth.ToPixels(), SizeUnit.Millimeters).Value;
+    double hMm = Size.FromPixels(smdPad.PadHeight.ToPixels(), SizeUnit.Millimeters).Value;
+    if (swapped) (wMm, hMm) = (hMm, wMm);
+
+    pins.Add(new PartPinDef(
+        OffsetX: sp.X - originX,
+        OffsetY: sp.Y - originY,
+        PadDiameterMm: wMm,
+        HoleDiameterMm: 0.0,
+        Shape: PadShape.Rect,
+        RotationQuarterTurns: 0,
+        PadHeightMm: hMm
+    ));
+    break;
+
 
             case SilkRect rect:
                 hasExplicitBodyShape = true;
@@ -133,20 +152,26 @@ public static class PartCreator
                                );
 
         foreach (var pin in def.Pins)
-        {
-            var pinEl = new XElement("Pin",
-                                     new XAttribute("X", pin.OffsetX.ToString(CultureInfo.InvariantCulture)),
-                                     new XAttribute("Y", pin.OffsetY.ToString(CultureInfo.InvariantCulture)),
-                                     new XAttribute("PadMm", pin.PadDiameterMm.ToString("0.##", CultureInfo.InvariantCulture)),
-                                     new XAttribute("HoleMm", pin.HoleDiameterMm.ToString("0.##", CultureInfo.InvariantCulture)));
+{
+    var pinEl = new XElement("Pin",
+        new XAttribute("X", pin.OffsetX.ToString(CultureInfo.InvariantCulture)),
+        new XAttribute("Y", pin.OffsetY.ToString(CultureInfo.InvariantCulture)),
+        new XAttribute("PadMm", pin.PadDiameterMm.ToString("0.##", CultureInfo.InvariantCulture)),
+        new XAttribute("HoleMm", pin.HoleDiameterMm.ToString("0.##", CultureInfo.InvariantCulture)));
 
-            if (pin.Shape != PadShape.Round)
-            {
-                pinEl.Add(new XAttribute("Shape", pin.Shape.ToString()));
-                pinEl.Add(new XAttribute("Rotation", pin.RotationQuarterTurns));
-            }
-            root.Add(pinEl);
-        }
+    if (pin.Shape == PadShape.Rect)
+    {
+        pinEl.Add(new XAttribute("Shape", "Rect"));
+        pinEl.Add(new XAttribute("HeightMm", (pin.PadHeightMm ?? pin.PadDiameterMm).ToString("0.##", CultureInfo.InvariantCulture)));
+    }
+    else if (pin.Shape != PadShape.Round)
+    {
+        pinEl.Add(new XAttribute("Shape", pin.Shape.ToString()));
+        pinEl.Add(new XAttribute("Rotation", pin.RotationQuarterTurns));
+    }
+    root.Add(pinEl);
+}
+
 
 
         foreach (var shape in def.Shapes)
