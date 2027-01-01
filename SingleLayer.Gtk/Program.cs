@@ -82,9 +82,8 @@ app.OnActivate += (sender, _) =>
     loadedCount += partLibrary.LoadFromDirectory(Path.Combine(Directory.GetCurrentDirectory(), "parts"));
     Console.WriteLine($"Loaded {loadedCount} custom XML parts from {userPartsDir}");
 
-
-
     double zoom = 1.2, panX = 60, panY = 60, panStartX = 0, panStartY = 0;
+double mouseX = 0, mouseY = 0;
 
     var canvas = Gtk.DrawingArea.New();
     canvas.Focusable = true;
@@ -323,7 +322,7 @@ app.OnActivate += (sender, _) =>
                 }));
                 return;
             }
-        } // <-- ADD THIS CLOSING BRACE HERE
+        } 
 
         var headerLbl = Gtk.Label.New(selectedComp?.Name ?? "No Selection");
         headerLbl.Xalign = 0;
@@ -332,11 +331,6 @@ app.OnActivate += (sender, _) =>
 
         if (selectedComp == null)
         {
-            //var hint = Gtk.Label.New("Select a part or trace to edit its properties.");
-            //hint.Wrap = true;
-            //hint.Xalign = 0;
-            //hint.AddCssClass("dim-label");
-            //propsBox.Append(hint);
             var board = activeProject.Components.OfType<BoardBaseComponent>().FirstOrDefault();
             if (board != null)
             {
@@ -719,6 +713,52 @@ app.OnActivate += (sender, _) =>
             PerformPaste();
             return true;
         }
+        
+        //if (ctrl && (e.Keyval == Gdk.Constants.KEY_plus ||
+             //e.Keyval == Gdk.Constants.KEY_equal ||
+             //e.Keyval == Gdk.Constants.KEY_KP_Add))
+//{
+    //// Zoom in centered on the viewport
+    //double cx = canvas.GetWidth() / 2.0;
+    //double cy = canvas.GetHeight() / 2.0;
+    //var boardCenter = ScreenToBoard(cx, cy);
+    //zoom = Math.Clamp(zoom * 1.15, 0.3, 8.0);
+    //panX = cx - boardCenter.X * zoom;
+    //panY = cy - boardCenter.Y * zoom;
+    //canvas.QueueDraw();
+    //return true;
+//}
+
+//if (ctrl && (e.Keyval == Gdk.Constants.KEY_minus ||
+             //e.Keyval == Gdk.Constants.KEY_KP_Subtract))
+//{
+    //// Zoom out centered on the viewport
+    //double cx = canvas.GetWidth() / 2.0;
+    //double cy = canvas.GetHeight() / 2.0;
+    //var boardCenter = ScreenToBoard(cx, cy);
+    //zoom = Math.Clamp(zoom * 0.87, 0.3, 8.0);
+    //panX = cx - boardCenter.X * zoom;
+    //panY = cy - boardCenter.Y * zoom;
+    //canvas.QueueDraw();
+    //return true;
+//}
+
+if (ctrl && (e.Keyval == Gdk.Constants.KEY_plus ||
+             e.Keyval == Gdk.Constants.KEY_equal ||
+             e.Keyval == Gdk.Constants.KEY_KP_Add))
+{
+    ZoomAtPoint(canvas.GetWidth() / 2.0, canvas.GetHeight() / 2.0, 1.15);
+    return true;
+}
+
+if (ctrl && (e.Keyval == Gdk.Constants.KEY_minus ||
+             e.Keyval == Gdk.Constants.KEY_KP_Subtract))
+{
+    ZoomAtPoint(canvas.GetWidth() / 2.0, canvas.GetHeight() / 2.0, 0.87);
+    return true;
+}
+
+
 
         if (e.Keyval == Gdk.Constants.KEY_Delete || e.Keyval == Gdk.Constants.KEY_BackSpace)
         {
@@ -794,18 +834,100 @@ app.OnActivate += (sender, _) =>
                     CheckCandidate(pos);
                 break;
             case SmdPad smdPad:
-    CheckCandidate(smdPad.ControlPoints[0]);
-    break;
+                CheckCandidate(smdPad.ControlPoints[0]);
+                break;
 
-case SmdFootprint smdPart:
-    foreach (var (center, _, _) in smdPart.GetTransformedPads())
-        CheckCandidate(center);
-    break;
+            case SmdFootprint smdPart:
+                foreach (var (center, _, _) in smdPart.GetTransformedPads())
+                    CheckCandidate(center);
+                break;
             }
         }
         isSnappedToPin = closestPin.HasValue;
         return closestPin ?? activeProject.SnapPoint(rawBoardPt);
     }
+    
+    //void ZoomAtPoint(double screenX, double screenY, double factor)
+//{
+    //double newZoom = Math.Clamp(zoom * factor, 0.3, 8.0);
+    //var boardPt = ScreenToBoard(screenX, screenY);
+
+    //zoom = newZoom;
+    //panX = screenX - boardPt.X * zoom;
+    //panY = screenY - boardPt.Y * zoom;
+
+    //cursorSnapped = GetTargetPoint(ScreenToBoard(mouseX, mouseY));
+    //canvas.QueueDraw();
+//}
+
+void ZoomAtPoint(double screenX, double screenY, double factor, double centerPull = 0.35)
+{
+    double newZoom = Math.Clamp(zoom * factor, 0.3, 8.0);
+    var boardPt = ScreenToBoard(screenX, screenY);
+
+    double centerX = canvas.GetWidth() / 2.0;
+    double centerY = canvas.GetHeight() / 2.0;
+
+    // Interpolate anchor from cursor toward viewport center
+    double targetX = screenX + (centerX - screenX) * centerPull;
+    double targetY = screenY + (centerY - screenY) * centerPull;
+
+    zoom = newZoom;
+    panX = targetX - boardPt.X * zoom;
+    panY = targetY - boardPt.Y * zoom;
+
+    cursorSnapped = GetTargetPoint(ScreenToBoard(mouseX, mouseY));
+    canvas.QueueDraw();
+}
+
+
+
+    
+    void ZoomToFitBoard(double marginPx = 40.0)
+{
+    int viewW = canvas.GetWidth();
+    int viewH = canvas.GetHeight();
+    if (viewW <= 0 || viewH <= 0) return;
+
+    double minX = 0, minY = 0, maxX, maxY;
+
+    var board = activeProject.Components.OfType<BoardBaseComponent>().FirstOrDefault();
+    if (board != null)
+    {
+        // BoardBaseComponent uses ControlPoints[0] (top-left) and ControlPoints[1] (bottom-right)
+        minX = Math.Min(board.ControlPoints[0].X, board.ControlPoints[1].X);
+        minY = Math.Min(board.ControlPoints[0].Y, board.ControlPoints[1].Y);
+        maxX = Math.Max(board.ControlPoints[0].X, board.ControlPoints[1].X);
+        maxY = Math.Max(board.ControlPoints[0].Y, board.ControlPoints[1].Y);
+    }
+    else
+    {
+        var allPts = activeProject.Components.SelectMany(c => c.ControlPoints).ToList();
+        if (allPts.Count == 0) return;
+        minX = allPts.Min(p => p.X);
+        minY = allPts.Min(p => p.Y);
+        maxX = allPts.Max(p => p.X);
+        maxY = allPts.Max(p => p.Y);
+    }
+
+    double boardW = Math.Max(1.0, maxX - minX);
+    double boardH = Math.Max(1.0, maxY - minY);
+
+    double availW = Math.Max(1.0, viewW - marginPx * 2.0);
+    double availH = Math.Max(1.0, viewH - marginPx * 2.0);
+
+    // Pick the smaller axis scale so the entire board fits, clamped to your zoom limits
+    zoom = Math.Clamp(Math.Min(availW / boardW, availH / boardH), 0.3, 8.0);
+
+    // Center the scaled board inside the DrawingArea
+    double boardCenterX = (minX + maxX) / 2.0;
+    double boardCenterY = (minY + maxY) / 2.0;
+    panX = (viewW / 2.0) - boardCenterX * zoom;
+    panY = (viewH / 2.0) - boardCenterY * zoom;
+
+    canvas.QueueDraw();
+}
+
 
     canvas.SetDrawFunc((_, cr, w, h) =>
     {
@@ -916,22 +1038,44 @@ case SmdFootprint smdPart:
     });
 
     var motion = Gtk.EventControllerMotion.New();
-    motion.OnMotion += (_, e) =>
-    {
-        if (activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor" or "Capacitor") canvas.QueueDraw();
-        cursorSnapped = GetTargetPoint(ScreenToBoard(e.X, e.Y));
-        if (pendingLineStart != null) canvas.QueueDraw();
-    };
-    canvas.AddController(motion);
+motion.OnMotion += (_, e) =>
+{
+    mouseX = e.X;
+    mouseY = e.Y;
+
+    if (activeTool is "CopperTrace" or "AutoRoute" or "Jumper" or "Resistor" or "Capacitor") canvas.QueueDraw();
+    cursorSnapped = GetTargetPoint(ScreenToBoard(e.X, e.Y));
+    if (pendingLineStart != null) canvas.QueueDraw();
+};
+canvas.AddController(motion);
 
     var scroll = Gtk.EventControllerScroll.New(Gtk.EventControllerScrollFlags.Vertical);
-    scroll.OnScroll += (_, e) =>
-    {
-        zoom = Math.Clamp(zoom * (e.Dy < 0 ? 1.15 : 0.87), 0.3, 8.0);
-        canvas.QueueDraw();
-        return true;
-    };
-    canvas.AddController(scroll);
+//scroll.OnScroll += (_, e) =>
+//{
+    //double newZoom = Math.Clamp(zoom * (e.Dy < 0 ? 1.15 : 0.87), 0.3, 8.0);
+
+    //// 1. Board point currently under the cursor
+    //var boardUnderMouse = ScreenToBoard(mouseX, mouseY);
+
+    //// 2. Apply new zoom and shift pan so boardUnderMouse stays at (mouseX, mouseY)
+    //zoom = newZoom;
+    //panX = mouseX - boardUnderMouse.X * zoom;
+    //panY = mouseY - boardUnderMouse.Y * zoom;
+
+    //// Keep snapped cursor preview accurate while zooming without moving the mouse
+    //cursorSnapped = GetTargetPoint(ScreenToBoard(mouseX, mouseY));
+
+    //canvas.QueueDraw();
+    //return true;
+//};
+
+scroll.OnScroll += (_, e) =>
+{
+    ZoomAtPoint(mouseX, mouseY, e.Dy < 0 ? 1.15 : 0.87);
+    return true;
+};
+canvas.AddController(scroll);
+
 
     var click = Gtk.GestureClick.New();
     click.Button = 1;
@@ -962,25 +1106,25 @@ case SmdFootprint smdPart:
             selectedComp = ic;
         }
         else if (activeTool == "SmdPad")
-{
-    undoManager.RecordSnapshot(activeProject);
-    MarkDirty();
-    var smd = new SmdPad(snapped);
-    activeProject.AddComponent(smd);
-    selectedSet.Clear();
-    selectedSet.Add(smd);
-    selectedComp = smd;
-}
-else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
-{
-    undoManager.RecordSnapshot(activeProject);
-    MarkDirty();
-    var smdPart = new SmdFootprint(snapped, activeTool);
-    activeProject.AddComponent(smdPart);
-    selectedSet.Clear();
-    selectedSet.Add(smdPart);
-    selectedComp = smdPart;
-}
+        {
+            undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
+            var smd = new SmdPad(snapped);
+            activeProject.AddComponent(smd);
+            selectedSet.Clear();
+            selectedSet.Add(smd);
+            selectedComp = smd;
+        }
+        else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
+        {
+            undoManager.RecordSnapshot(activeProject);
+            MarkDirty();
+            var smdPart = new SmdFootprint(snapped, activeTool);
+            activeProject.AddComponent(smdPart);
+            selectedSet.Clear();
+            selectedSet.Add(smdPart);
+            selectedComp = smdPart;
+        }
 
         else if (activeTool == "Header4")
         {
@@ -1308,13 +1452,13 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
              ("Dip14", "DIP-14"),
              ("Dip16", "DIP-16")
          ]),
-         ("SMT (Bottom)", [
-    ("SmdPad", "SMD Pad"),
-    ("SMD-0805", "0805 R/C"),
-    ("SMD-1206", "1206 R/C"),
-    ("SOT-23", "SOT-23"),
-    ("SOIC-8", "SOIC-8")
-]),
+        ("SMT (Bottom)", [
+             ("SmdPad", "SMD Pad"),
+             ("SMD-0805", "0805 R/C"),
+             ("SMD-1206", "1206 R/C"),
+             ("SOT-23", "SOT-23"),
+             ("SOIC-8", "SOIC-8")
+         ]),
         ("Parts", [
              ("Resistor", "Resistor"),
              ("Capacitor", "Capacitor"),
@@ -1462,7 +1606,6 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
                 Console.WriteLine($"Failed to create part: {ex.Message}");
             }
         };
-
         dialog.Present(win);
     };
 
@@ -1475,7 +1618,7 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
 
     var newBtn = Gtk.Button.NewWithLabel("Templates");
     newBtn.OnClicked += (_, _) => PromptIfUnsaved(() => stack.VisibleChildName = "templates");
-    
+
     var exportBtn = Gtk.Button.NewWithLabel("Export 1:1 PDF");
     exportBtn.OnClicked += (btn, args) =>
     {
@@ -1505,7 +1648,7 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
 
             try
             {
-                var file = await fileDialog.SaveAsync(win);
+				var file = await fileDialog.SaveAsync(win);
 
                 string? path = file?.GetPath();
                 if (!string.IsNullOrEmpty(path))
@@ -1522,18 +1665,16 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
                 Console.WriteLine($"Export cancelled or failed: {ex.Message}");
             }
         };
-
-
         dialog.Present(win);
     };
-    
+
     var exportGCodeBtn = Gtk.Button.NewWithLabel("Export G-Code");
     exportGCodeBtn.TooltipText = "Export CNC Isolation Milling & Drill G-Code (.nc)";
     exportGCodeBtn.OnClicked += (_, _) =>
     {
         var dialog = Adw.AlertDialog.New(
-            "Export CNC Isolation G-Code",
-            "Generates GRBL / LinuxCNC metric (G21) isolation contours around all copper traces and pads.");
+                         "Export CNC Isolation G-Code",
+                         "Generates GRBL / LinuxCNC metric (G21) isolation contours around all copper traces and pads.");
 
         var optsBox = Gtk.Box.New(Gtk.Orientation.Vertical, 8);
 
@@ -1590,10 +1731,10 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
                 if (!string.IsNullOrEmpty(path))
                 {
                     string? drillPath = drillCheck.Active
-                        ? Path.Combine(
-                            Path.GetDirectoryName(path) ?? "",
-                            $"{Path.GetFileNameWithoutExtension(path)}_drill.nc")
-                        : null;
+                                        ? Path.Combine(
+                                            Path.GetDirectoryName(path) ?? "",
+                                            $"{Path.GetFileNameWithoutExtension(path)}_drill.nc")
+                                        : null;
 
                     var gOpts = new GCodeExportOptions(
                         ToolDiameterMm: toolSpin.Value,
@@ -1613,9 +1754,7 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
 
         dialog.Present(win);
     };
-
-
-
+    
     var copperViewBtn = Gtk.ToggleButton.NewWithLabel("Copper View");
     copperViewBtn.TooltipText = "Hide component bodies to inspect pads & traces";
     copperViewBtn.OnToggled += (btn, args) =>
@@ -1623,6 +1762,8 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
         copperOnlyView = btn.Active;
         canvas.QueueDraw();
     };
+    
+    
 
     var gridOptions = new (string Label, Size Spacing)[]
     {
@@ -1685,6 +1826,10 @@ else if (activeTool is "SMD-0805" or "SMD-1206" or "SOT-23" or "SOIC-8")
     workspaceView.AddTopBar(header);
     workspaceView.Content = mainBody;
 
+var fitBtn = Gtk.Button.NewFromIconName("zoom-fit-best-symbolic");
+fitBtn.TooltipText = "Zoom to Fit Board (Ctrl+0)";
+fitBtn.OnClicked += (_, _) => ZoomToFitBoard();
+header.PackEnd(fitBtn);
 
     header.PackStart(newBtn);
     header.PackStart(openBtn);
