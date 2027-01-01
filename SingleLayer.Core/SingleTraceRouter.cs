@@ -99,9 +99,24 @@ public static class SingleTraceRouter
                         BlockCircle(p, Size.Mm(2.0).ToPixels() / 2.0);
                     break;
                 case CustomPartComponent custom:
-                    foreach (var (pos, pinDef) in custom.GetTransformedPins())
-                        BlockCircle(pos, Size.Mm(pinDef.PadDiameterMm).ToPixels() / 2.0);
-                    break;
+    foreach (var (pos, pinDef) in custom.GetTransformedPins())
+    {
+        double wPx = Size.Mm(pinDef.PadDiameterMm).ToPixels();
+        if (pinDef.Shape == PadShape.Stadium)
+        {
+            double halfSpan = (wPx * 1.65 - wPx) / 2.0;
+            bool horiz = ((pinDef.RotationQuarterTurns + custom.RotationQuarterTurns) % 2) == 0;
+            var a = horiz ? new Point2D(pos.X - halfSpan, pos.Y) : new Point2D(pos.X, pos.Y - halfSpan);
+            var b = horiz ? new Point2D(pos.X + halfSpan, pos.Y) : new Point2D(pos.X, pos.Y + halfSpan);
+            BlockSegment(a, b, wPx / 2.0);
+        }
+        else
+        {
+            BlockCircle(pos, wPx / 2.0);
+        }
+    }
+    break;
+
             }
         }
 
